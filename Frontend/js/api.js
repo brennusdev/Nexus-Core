@@ -56,7 +56,8 @@
             ...fetchOptions,
             headers
         });
-        const data = await response.json().catch(() => null);
+        const raw = await response.text();
+        const data = raw ? (() => { try { return JSON.parse(raw); } catch (error) { return null; } })() : null;
 
         if (!response.ok) {
             const detail = data && data.detail;
@@ -93,6 +94,28 @@
         return user;
     }
 
+    async function resourceList(resource) {
+        return request(`/${resource}`);
+    }
+
+    async function resourceCreate(resource, payload) {
+        return request(`/${resource}`, {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async function resourceUpdate(resource, id, payload) {
+        return request(`/${resource}/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async function resourceDelete(resource, id) {
+        return request(`/${resource}/${encodeURIComponent(id)}`, { method: "DELETE" });
+    }
+
     async function requireAuth() {
         if (!getToken()) {
             window.location.replace("index.html");
@@ -122,6 +145,10 @@
         getToken,
         login,
         register,
+        resourceList,
+        resourceCreate,
+        resourceUpdate,
+        resourceDelete,
         requireAuth
     };
 })();
