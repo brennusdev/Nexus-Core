@@ -906,6 +906,7 @@
 
                 "notas-rapidas": function () {
                     const storageKey = "nexus_quick_notes_v2";
+                    let notesApiEnabled = false;
                     const categories = [
                         { value: "Desenvolvimento Pessoal", label: "Desenvolvimento Pessoal" },
                         { value: "Programação", label: "Programação" },
@@ -913,6 +914,34 @@
                         { value: "Estudo", label: "Estudo" },
                         { value: "Insights", label: "Insights" }
                     ];
+
+                    function encodeQuickNoteContent(note) {
+                        return JSON.stringify({
+                            source: "quick-notes",
+                            text: note.text,
+                            category: note.category,
+                            pinned: Boolean(note.pinned),
+                            createdAt: note.createdAt || Date.now()
+                        });
+                    }
+
+                    function mapApiQuickNote(note) {
+                        if (!note || !note.content) return null;
+                        try {
+                            const parsed = JSON.parse(note.content);
+                            if (!parsed || parsed.source !== "quick-notes") return null;
+                            return {
+                                id: note.id,
+                                title: note.title,
+                                text: parsed.text || "",
+                                category: parsed.category || categories[0].value,
+                                pinned: Boolean(parsed.pinned),
+                                createdAt: parsed.createdAt || Date.now()
+                            };
+                        } catch (_error) {
+                            return null;
+                        }
+                    }
 
                     function loadNotes() {
                         try {
@@ -923,8 +952,22 @@
                         }
                     }
 
-                    function saveNotes(notes) {
-                        localStorage.setItem(storageKey, JSON.stringify(notes));
+                    function saveNotes(nextNotes) {
+                        localStorage.setItem(storageKey, JSON.stringify(nextNotes));
+                    }
+
+                    async function loadNotesFromApi() {
+                        if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
+                        try {
+                            const remote = await window.NexusApi.resourceList("notes");
+                            const mapped = remote.map(mapApiQuickNote).filter(Boolean);
+                            notes = mapped;
+                            notesApiEnabled = true;
+                            saveNotes(notes);
+                            renderNotes();
+                        } catch (_error) {
+                            // Offline/API indisponível: manter o estado local.
+                        }
                     }
 
                     function escapeHtml(value) {
@@ -1035,7 +1078,7 @@
                     }
 
                     if (notesForm) {
-                        notesForm.addEventListener("submit", (event) => {
+                        notesForm.addEventListener("submit", async (event) => {
                             event.preventDefault();
                             const title = notesTitleInput?.value.trim();
                             const text = notesTextInput?.value.trim();
@@ -1044,19 +1087,34 @@
 
                             if (!title || !text) return;
 
-                            notes.unshift({
+                            const localNote = {
                                 id: Date.now(),
                                 title,
                                 text,
                                 category,
                                 pinned,
                                 createdAt: Date.now()
-                            });
+                            };
+                            notes.unshift(localNote);
 
                             saveNotes(notes);
                             notesForm.reset();
                             renderNotes();
                             toast("🗒️ Nota guardada no bloco Nexus!");
+
+                            if (notesApiEnabled) {
+                                try {
+                                    const created = await window.NexusApi.resourceCreate("notes", {
+                                        title: localNote.title,
+                                        content: encodeQuickNoteContent(localNote)
+                                    });
+                                    localNote.id = created.id;
+                                    saveNotes(notes);
+                                    renderNotes();
+                                } catch (_error) {
+                                    notesApiEnabled = false;
+                                }
+                            }
                         });
                     }
 
@@ -1071,16 +1129,28 @@
                                 if (target) {
                                     target.pinned = !target.pinned;
                                     notes = [target, ...notes.filter((note) => note.id !== id)];
+                                    saveNotes(notes);
+                                    renderNotes();
+                                    if (notesApiEnabled) {
+                                        window.NexusApi.resourceUpdate("notes", id, {
+                                            title: target.title,
+                                            content: encodeQuickNoteContent(target)
+                                        }).catch(() => { notesApiEnabled = false; });
+                                    }
                                 }
                             } else if (action === "delete") {
                                 notes = notes.filter((note) => note.id !== id);
+                                saveNotes(notes);
+                                renderNotes();
+                                if (notesApiEnabled) {
+                                    window.NexusApi.resourceDelete("notes", id).catch(() => { notesApiEnabled = false; });
+                                }
                             }
-                            saveNotes(notes);
-                            renderNotes();
                         });
                     }
 
                     renderNotes();
+                    loadNotesFromApi();
                 },
 
                 "configuracoes": function () {
@@ -2111,14 +2181,48 @@ toast("✅ Perfil salvo com sucesso!");
                 },
 
                 "second-brain": function () {
-                    // Gera insights a partir dos dados reais do usuário no localStorage
-                    function buildInsights() {
+                    const NOTES_STORAGE_KEY = "nexus_second_brain";
+                    let notesApiEnabled = false;
+
+                    function normalizeBrainNotes(raw) {
+                        if (!Array.isArray(raw)) return [];
+                        return raw.map((note, index) => {
+                            if (typeof note === "string") {
+                                return { id: Date.now() + index, text: note };
+                            }
+                            if (note && typeof note.text === "string") {
+                                return { id: note.id ?? (Date.now() + index), text: note.text };
+                            }
+                            return null;
+                        }).filter(Boolean);
+                    }
+
+                    function encodeBrainNoteContent(text) {
+                        return JSON.stringify({ source: "second-brain", text });
+                    }
+
+                    function mapApiNote(note) {
+                        let text = note.content || "";
+                        if (note.content) {
+                            try {
+                                const parsed = JSON.parse(note.content);
+                                if (parsed && typeof parsed === "object") {
+                                    if (parsed.source && parsed.source !== "second-brain") return null;
+                                    if (typeof parsed.text === "string") text = parsed.text;
+                                }
+                            } catch (_error) {
+                                // Conteúdo legado em texto puro.
+                            }
+                        }
+                        return { id: note.id, text };
+                    }
+
+                    // Gera insights a partir dos dados reais do usuário
+                    function buildInsights(brainNotesCount) {
                         let todos = [];
                         let metas = [];
-                        let brainNotesCount = 0;
                         try { todos = JSON.parse(localStorage.getItem("nexus_todos") || "[]"); } catch (e) { /* ignore */ }
                         try { metas = JSON.parse(localStorage.getItem("nexus_metas") || "[]"); } catch (e) { /* ignore */ }
-                        try { brainNotesCount = JSON.parse(localStorage.getItem("nexus_second_brain") || "[]").length; } catch (e) { /* ignore */ }
 
                         const totalTodos = todos.length;
                         const doneTodos = todos.filter((t) => t.done).length;
@@ -2226,15 +2330,27 @@ toast("✅ Perfil salvo com sucesso!");
                         return { resumo, recomendacoes, tendencias, alertas };
                     }
 
-                    const insights = buildInsights();
-
-                    // Notas salvas
                     const loadNotes = () => {
-                        try { return JSON.parse(localStorage.getItem("nexus_second_brain") || "[]"); }
+                        try { return normalizeBrainNotes(JSON.parse(localStorage.getItem(NOTES_STORAGE_KEY) || "[]")); }
                         catch (e) { return []; }
                     };
                     let brainNotes = loadNotes();
-                    const saveNotes = () => localStorage.setItem("nexus_second_brain", JSON.stringify(brainNotes));
+                    const saveNotes = () => localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(brainNotes));
+
+                    async function loadNotesFromApi() {
+                        if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
+                        try {
+                            const remote = await window.NexusApi.resourceList("notes");
+                            brainNotes = remote.map(mapApiNote).filter(Boolean);
+                            notesApiEnabled = true;
+                            saveNotes();
+                            renderBrainNotes();
+                        } catch (_error) {
+                            // Offline/API indisponível: manter o estado local.
+                        }
+                    }
+
+                    const insights = buildInsights(brainNotes.length);
 
                     appContent.classList.remove("app-placeholder");
                     appContent.innerHTML = `
@@ -2312,11 +2428,12 @@ toast("✅ Perfil salvo com sucesso!");
                     const brainNoteList = document.getElementById("brainNoteList");
 
                     function renderBrainNotes() {
+                        if (!brainNoteList) return;
                         brainNoteList.innerHTML = brainNotes.length
-                            ? brainNotes.map((n, i) => `
+                            ? brainNotes.map((n) => `
                                 <li class="brain-note">
-                                    <span>${escapeHtml(n)}</span>
-                                    <button type="button" class="brain-note-del" data-i="${i}" title="Remover">🗑️</button>
+                                    <span>${escapeHtml(n.text)}</span>
+                                    <button type="button" class="brain-note-del" data-id="${n.id}" title="Remover">🗑️</button>
                                 </li>`).join("")
                             : `<li class="brain-note-empty">Nenhuma nota ainda. Suas ideias aparecerão aqui.</li>`;
                     }
@@ -2328,15 +2445,29 @@ toast("✅ Perfil salvo com sucesso!");
                     }
 
                     if (brainNoteForm) {
-                        brainNoteForm.addEventListener("submit", (e) => {
+                        brainNoteForm.addEventListener("submit", async (e) => {
                             e.preventDefault();
                             const val = brainNoteInput.value.trim();
                             if (!val) return;
-                            brainNotes.push(val);
+                            const localNote = { id: Date.now(), text: val };
+                            brainNotes.unshift(localNote);
                             saveNotes();
                             brainNoteInput.value = "";
                             renderBrainNotes();
                             toast("🧠 Ideia salva no Second Brain!");
+                            if (notesApiEnabled) {
+                                try {
+                                    const created = await window.NexusApi.resourceCreate("notes", {
+                                        title: val.slice(0, 80) || "Nota",
+                                        content: encodeBrainNoteContent(val)
+                                    });
+                                    localNote.id = created.id;
+                                    saveNotes();
+                                    renderBrainNotes();
+                                } catch (_error) {
+                                    notesApiEnabled = false;
+                                }
+                            }
                         });
                     }
 
@@ -2344,13 +2475,18 @@ toast("✅ Perfil salvo com sucesso!");
                         brainNoteList.addEventListener("click", (e) => {
                             const del = e.target.closest(".brain-note-del");
                             if (!del) return;
-                            brainNotes.splice(parseInt(del.dataset.i, 10), 1);
+                            const id = Number(del.dataset.id);
+                            brainNotes = brainNotes.filter((note) => Number(note.id) !== id);
                             saveNotes();
                             renderBrainNotes();
+                            if (notesApiEnabled) {
+                                window.NexusApi.resourceDelete("notes", id).catch(() => { notesApiEnabled = false; });
+                            }
                         });
                     }
 
                     renderBrainNotes();
+                    loadNotesFromApi();
                 }
             };
 
