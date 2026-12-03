@@ -959,14 +959,27 @@
                     async function loadNotesFromApi() {
                         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
                         try {
+                            const legacy = localStorage.getItem(storageKey);
+                            if (legacy && !await window.NexusApi.migrateLegacy(
+                                "notes",
+                                storageKey,
+                                notes.map((note) => ({
+                                    title: note.title,
+                                    content: encodeQuickNoteContent(note)
+                                }))
+                            )) return;
                             const remote = await window.NexusApi.resourceList("notes");
                             const mapped = remote.map(mapApiQuickNote).filter(Boolean);
+                            window.NexusApi.preserveLocalBackup(storageKey);
                             notes = mapped;
                             notesApiEnabled = true;
                             saveNotes(notes);
                             renderNotes();
-                        } catch (_error) {
-                            // Offline/API indisponível: manter o estado local.
+                        } catch (error) {
+                            window.NexusApi.reportSyncStatus(
+                                `Notas rápidas não sincronizadas. Os dados permanecem neste navegador. ${error.message}`,
+                                true
+                            );
                         }
                     }
 
@@ -998,7 +1011,6 @@
                             { id: Date.now() + 3, title: "Plano de estudo", text: "• FastAPI e SQLAlchemy\n• Revisar notas de arquitetura", category: "Estudo", pinned: false, createdAt: Date.now() - 1000 * 60 * 60 * 10 },
                             { id: Date.now() + 4, title: "Insight do dia", text: "• Trabalhar em blocos curtos\n• Priorizar impacto", category: "Insights", pinned: false, createdAt: Date.now() - 1000 * 60 * 60 * 12 }
                         ];
-                        saveNotes(notes);
                     }
 
                     appContent.classList.remove("app-placeholder");
@@ -1111,8 +1123,12 @@
                                     localNote.id = created.id;
                                     saveNotes(notes);
                                     renderNotes();
-                                } catch (_error) {
+                                } catch (error) {
                                     notesApiEnabled = false;
+                                    window.NexusApi.reportSyncStatus(
+                                        `A nota foi mantida neste navegador, mas não chegou ao servidor. ${error.message}`,
+                                        true
+                                    );
                                 }
                             }
                         });
@@ -1135,7 +1151,13 @@
                                         window.NexusApi.resourceUpdate("notes", id, {
                                             title: target.title,
                                             content: encodeQuickNoteContent(target)
-                                        }).catch(() => { notesApiEnabled = false; });
+                                        }).then(() => window.NexusApi.clearSyncStatus()).catch((error) => {
+                                            notesApiEnabled = false;
+                                            window.NexusApi.reportSyncStatus(
+                                                `A nota foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
+                                                true
+                                            );
+                                        });
                                     }
                                 }
                             } else if (action === "delete") {
@@ -1143,7 +1165,15 @@
                                 saveNotes(notes);
                                 renderNotes();
                                 if (notesApiEnabled) {
-                                    window.NexusApi.resourceDelete("notes", id).catch(() => { notesApiEnabled = false; });
+                                    window.NexusApi.resourceDelete("notes", id).then(() => {
+                                        window.NexusApi.clearSyncStatus();
+                                    }).catch((error) => {
+                                        notesApiEnabled = false;
+                                        window.NexusApi.reportSyncStatus(
+                                            `A nota não foi excluída do servidor. ${error.message}`,
+                                            true
+                                        );
+                                    });
                                 }
                             }
                         });
@@ -2340,13 +2370,26 @@ toast("✅ Perfil salvo com sucesso!");
                     async function loadNotesFromApi() {
                         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
                         try {
+                            const legacy = localStorage.getItem(NOTES_STORAGE_KEY);
+                            if (legacy && !await window.NexusApi.migrateLegacy(
+                                "notes",
+                                NOTES_STORAGE_KEY,
+                                brainNotes.map((note) => ({
+                                    title: note.text.slice(0, 80) || "Nota",
+                                    content: encodeBrainNoteContent(note.text)
+                                }))
+                            )) return;
                             const remote = await window.NexusApi.resourceList("notes");
+                            window.NexusApi.preserveLocalBackup(NOTES_STORAGE_KEY);
                             brainNotes = remote.map(mapApiNote).filter(Boolean);
                             notesApiEnabled = true;
                             saveNotes();
                             renderBrainNotes();
-                        } catch (_error) {
-                            // Offline/API indisponível: manter o estado local.
+                        } catch (error) {
+                            window.NexusApi.reportSyncStatus(
+                                `Second Brain não sincronizado. Os dados permanecem neste navegador. ${error.message}`,
+                                true
+                            );
                         }
                     }
 
@@ -2464,8 +2507,12 @@ toast("✅ Perfil salvo com sucesso!");
                                     localNote.id = created.id;
                                     saveNotes();
                                     renderBrainNotes();
-                                } catch (_error) {
+                                } catch (error) {
                                     notesApiEnabled = false;
+                                    window.NexusApi.reportSyncStatus(
+                                        `A ideia foi mantida neste navegador, mas não chegou ao servidor. ${error.message}`,
+                                        true
+                                    );
                                 }
                             }
                         });
@@ -2480,7 +2527,15 @@ toast("✅ Perfil salvo com sucesso!");
                             saveNotes();
                             renderBrainNotes();
                             if (notesApiEnabled) {
-                                window.NexusApi.resourceDelete("notes", id).catch(() => { notesApiEnabled = false; });
+                                window.NexusApi.resourceDelete("notes", id).then(() => {
+                                    window.NexusApi.clearSyncStatus();
+                                }).catch((error) => {
+                                    notesApiEnabled = false;
+                                    window.NexusApi.reportSyncStatus(
+                                        `A ideia não foi excluída do servidor. ${error.message}`,
+                                        true
+                                    );
+                                });
                             }
                         });
                     }
