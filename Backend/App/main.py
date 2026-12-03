@@ -13,7 +13,20 @@ from App.core.config import ENVIRONMENT
 # MOTIVO: Sem isso o SQLAlchemy nao registra as tabelas (Base.metadata)
 #         e o Alembic nao encontra os models para gerar migracoes.
 import App.models.user  # noqa: F401
+import App.models.task  # noqa: F401
+import App.models.goal  # noqa: F401
+import App.models.note  # noqa: F401
+import App.models.project  # noqa: F401
 from App.api.auth import router as auth_router
+from App.api.crud import create_crud_router
+from App.models.task import Task
+from App.models.goal import Goal
+from App.models.note import Note
+from App.models.project import Project
+from App.schemas.resources import (
+    TaskCreate, TaskUpdate, TaskOut, GoalCreate, GoalUpdate, GoalOut,
+    NoteCreate, NoteUpdate, NoteOut, ProjectCreate, ProjectUpdate, ProjectOut,
+)
 from App.core.config import CORS_ORIGINS, ALGORITHM
 
 logger = logging.getLogger("nexus.api")
@@ -78,6 +91,10 @@ async def request_logging_middleware(request: Request, call_next):
 # Routers
 # ============================================================
 app.include_router(auth_router)
+app.include_router(create_crud_router(Task, TaskCreate, TaskUpdate, TaskOut, "/tasks", "Tasks"))
+app.include_router(create_crud_router(Goal, GoalCreate, GoalUpdate, GoalOut, "/goals", "Goals"))
+app.include_router(create_crud_router(Note, NoteCreate, NoteUpdate, NoteOut, "/notes", "Notes"))
+app.include_router(create_crud_router(Project, ProjectCreate, ProjectUpdate, ProjectOut, "/projects", "Projects"))
 
 
 @app.get("/")
