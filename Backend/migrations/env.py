@@ -23,6 +23,10 @@ if BACKEND_DIR not in sys.path:
 
 import App.core.config as app_config  # noqa: E402  (carrega o .env)
 import App.models.user  # noqa: E402,F401  (registra as tabelas)
+import App.models.task  # noqa: E402,F401
+import App.models.goal  # noqa: E402,F401
+import App.models.note  # noqa: E402,F401
+import App.models.project  # noqa: E402,F401
 from App.core.database import Base  # noqa: E402
 
 config = context.config
