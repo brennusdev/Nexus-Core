@@ -1,12 +1,28 @@
-from fastapi import FastAPI
+import json
+import logging
+import time
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+
+from App.core.config import ENVIRONMENT
 
 # CORRECAO: Importa os models no startup da aplicacao.
 # MOTIVO: Sem isso o SQLAlchemy nao registra as tabelas (Base.metadata)
 #         e o Alembic nao encontra os models para gerar migracoes.
 import App.models.user  # noqa: F401
 from App.api.auth import router as auth_router
-from App.core.config import CORS_ORIGINS
+from App.core.config import CORS_ORIGINS, ALGORITHM
+
+logger = logging.getLogger("nexus.api")
+logger.setLevel(logging.INFO)
+
+
+def _log_event(event: str, **fields: object) -> None:
+    logger.info(json.dumps({"event": event, **fields}, ensure_ascii=False))
+
 
 app = FastAPI(
     title="Nexus Core API",
@@ -25,9 +41,38 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        _log_event(
+            "request_failed",
+            method=request.method,
+            path=request.url.path,
+            request_id=request_id,
+        )
+        raise
+
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    _log_event(
+        "request_completed",
+        method=request.method,
+        path=request.url.path,
+        status=response.status_code,
+        duration_ms=duration_ms,
+        request_id=request_id,
+    )
+    return response
+
 
 # ============================================================
 # Routers
@@ -40,7 +85,18 @@ def root():
     return {
         "project": "Nexus Core",
         "version": app.version,
-        "status": "running"
+        "status": "running",
+    }
+
+
+@app.get("/version", summary="Retorna a versao e o ambiente da API")
+def version():
+    return {
+        "project": app.title,
+        "version": app.version,
+        "environment": ENVIRONMENT,
+        "algorithm": ALGORITHM,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 
