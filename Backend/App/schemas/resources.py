@@ -1,4 +1,7 @@
 from datetime import datetime
+from typing import Any
+from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -80,3 +83,8 @@ class ProjectOut(ProjectCreate):
     user_id: int
     created_at: datetime
     updated_at: datetime
+
+
+class LegacyImportRequest(ResourceBase):
+    client_id: UUID
+    records: list[dict[str, Any]] = Field(max_length=1000)
