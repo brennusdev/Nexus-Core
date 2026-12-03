@@ -12,7 +12,7 @@ services:
     plan: free
     rootDir: Backend
     buildCommand: pip install -r requirements.txt
-    startCommand: alembic upgrade head && uvicorn App.main:app --host 0.0.0.0 --port $PORT
+    startCommand: alembic upgrade head && uvicorn App.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /health
     autoDeploy: true
     envVars:
