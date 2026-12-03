@@ -57,34 +57,110 @@
         return `${STORAGE_PREFIX}:${encodeURIComponent(owner)}`;
     }
 
+    function isValidProject(project) {
+        return Boolean(
+            project &&
+            (typeof project.id === "string" || typeof project.id === "number") &&
+            typeof project.name === "string" &&
+            Array.isArray(project.modules) &&
+            Array.isArray(project.customFeatures)
+        );
+    }
+
+    function normalizeProject(project) {
+        return {
+            id: String(project.id),
+            name: project.name,
+            templateId: project.templateId || TEMPLATES[0].id,
+            repository: project.repository || "",
+            modules: Array.isArray(project.modules) ? project.modules : [],
+            customFeatures: Array.isArray(project.customFeatures) ? project.customFeatures : [],
+            createdAt: project.createdAt || new Date().toISOString()
+        };
+    }
+
+    function encodeProjectDescription(project) {
+        return JSON.stringify({
+            templateId: project.templateId || TEMPLATES[0].id,
+            repository: project.repository || "",
+            modules: project.modules || [],
+            customFeatures: project.customFeatures || [],
+            createdAt: project.createdAt || null
+        });
+    }
+
+    function mapApiProject(project) {
+        let extras = {
+            templateId: TEMPLATES[0].id,
+            repository: "",
+            modules: [],
+            customFeatures: [],
+            createdAt: project.created_at
+        };
+        if (project.description) {
+            try {
+                const parsed = JSON.parse(project.description);
+                if (parsed && typeof parsed === "object") {
+                    extras = { ...extras, ...parsed };
+                }
+            } catch (_error) {
+                // Descrições legadas sem JSON mantêm defaults.
+            }
+        }
+        return normalizeProject({
+            id: project.id,
+            name: project.name,
+            templateId: extras.templateId,
+            repository: extras.repository,
+            modules: extras.modules,
+            customFeatures: extras.customFeatures,
+            createdAt: extras.createdAt || project.created_at
+        });
+    }
+
     function loadProjects() {
         const raw = localStorage.getItem(getStorageKey());
         if (!raw) return [];
 
         const projects = JSON.parse(raw);
-        if (!Array.isArray(projects) || projects.some((project) =>
-            !project || typeof project.id !== "string" ||
-            typeof project.name !== "string" ||
-            !Array.isArray(project.modules) ||
-            !Array.isArray(project.customFeatures)
-        )) {
+        if (!Array.isArray(projects) || projects.some((project) => !isValidProject(project))) {
             throw new Error("Os dados salvos dos projetos estão em um formato inválido.");
         }
-        return projects;
+        return projects.map(normalizeProject);
     }
 
     function saveProjects(projects) {
-        localStorage.setItem(getStorageKey(), JSON.stringify(projects));
+        localStorage.setItem(getStorageKey(), JSON.stringify(projects.map(normalizeProject)));
+    }
+
+    async function loadProjectsFromApi() {
+        if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) {
+            return null;
+        }
+        try {
+            const remote = await window.NexusApi.resourceList("projects");
+            return remote.map(mapApiProject);
+        } catch (_error) {
+            return null;
+        }
     }
 
     function getTemplate(templateId) {
         return TEMPLATES.find((template) => template.id === templateId) || TEMPLATES[0];
     }
 
-    function render(appContent, toast) {
+    async function render(appContent, toast) {
         let projects;
+        let projectsApiEnabled = false;
         try {
-            projects = loadProjects();
+            const remoteProjects = await loadProjectsFromApi();
+            if (remoteProjects) {
+                projects = remoteProjects;
+                projectsApiEnabled = true;
+                saveProjects(projects);
+            } else {
+                projects = loadProjects();
+            }
         } catch (error) {
             appContent.classList.remove("app-placeholder");
             appContent.innerHTML = `
@@ -106,7 +182,9 @@
                         <p class="project-generator__muted">Escolha uma base, monte seu dashboard e adapte os módulos para cada projeto.</p>
                     </div>
                     <div class="project-generator__notice">
-                        MVP local: seus projetos ficam salvos neste navegador. A criação de repositórios remotos ainda não está conectada.
+                        ${projectsApiEnabled
+                            ? "Projetos sincronizados com a API. A criação de repositórios remotos ainda não está conectada."
+                            : "API indisponível: os projetos estão salvos neste navegador por enquanto. A criação de repositórios remotos ainda não está conectada."}
                     </div>
                 </section>
 
@@ -254,6 +332,42 @@
             return true;
         }
 
+        async function syncProjectCreate(project) {
+            if (!projectsApiEnabled) return;
+            try {
+                const created = await window.NexusApi.resourceCreate("projects", {
+                    name: project.name,
+                    description: encodeProjectDescription(project)
+                });
+                project.id = String(created.id);
+                saveProjects(projects);
+                renderProjects();
+            } catch (_error) {
+                projectsApiEnabled = false;
+            }
+        }
+
+        async function syncProjectUpdate(project) {
+            if (!projectsApiEnabled) return;
+            try {
+                await window.NexusApi.resourceUpdate("projects", project.id, {
+                    name: project.name,
+                    description: encodeProjectDescription(project)
+                });
+            } catch (_error) {
+                projectsApiEnabled = false;
+            }
+        }
+
+        async function syncProjectDelete(projectId) {
+            if (!projectsApiEnabled) return;
+            try {
+                await window.NexusApi.resourceDelete("projects", projectId);
+            } catch (_error) {
+                projectsApiEnabled = false;
+            }
+        }
+
         templatesEl.addEventListener("click", (event) => {
             const button = event.target.closest("[data-template]");
             if (!button) return;
@@ -302,6 +416,7 @@
                 projects.shift();
                 return;
             }
+            syncProjectCreate(project);
             form.reset();
             selectedTemplateId = TEMPLATES[0].id;
             form.querySelectorAll('input[name="modules"]').forEach((input) => {
@@ -325,7 +440,9 @@
                 project.customFeatures.push(customFeature);
             }
             openProjectId = projectId;
-            persistAndRender("Funcionalidades do projeto atualizadas.");
+            if (persistAndRender("Funcionalidades do projeto atualizadas.")) {
+                syncProjectUpdate(project);
+            }
         });
 
         projectList.addEventListener("click", (event) => {
@@ -337,7 +454,9 @@
 
                 project.customFeatures.splice(featureIndex, 1);
                 openProjectId = project.id;
-                persistAndRender("Funcionalidade personalizada removida.");
+                if (persistAndRender("Funcionalidade personalizada removida.")) {
+                    syncProjectUpdate(project);
+                }
                 return;
             }
 
@@ -370,10 +489,14 @@
             if (!deleteButton) return;
             const projectId = deleteButton.dataset.delete;
             const index = projects.findIndex((item) => item.id === projectId);
-            if (index === -1 || !window.confirm("Deseja excluir este projeto salvo neste navegador?")) return;
+            if (index === -1 || !window.confirm("Deseja excluir este projeto?")) return;
 
             const [removed] = projects.splice(index, 1);
-            if (!persistAndRender("Projeto excluído.")) projects.splice(index, 0, removed);
+            if (!persistAndRender("Projeto excluído.")) {
+                projects.splice(index, 0, removed);
+                return;
+            }
+            syncProjectDelete(projectId);
         });
 
         renderTemplates();
