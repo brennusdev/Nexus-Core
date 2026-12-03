@@ -168,6 +168,11 @@
         }
     }
 
+    function reportLocalOnly(storageKey, message) {
+        preserveLocalBackup(storageKey);
+        reportSyncStatus(message, true);
+    }
+
     function createUuid() {
         if (window.crypto && typeof window.crypto.randomUUID === "function") {
             return window.crypto.randomUUID();
@@ -180,7 +185,8 @@
 
     async function migrateLegacy(resource, storageKey, records) {
         if (!getToken() || !Array.isArray(records) || records.length === 0) return true;
-        const completeKey = `nexus_migration_complete:${storageKey}`;
+        const userKey = encodeURIComponent(localStorage.getItem("nexus_user") || "unknown");
+        const completeKey = `nexus_migration_complete:${userKey}:${storageKey}`;
         if (localStorage.getItem(completeKey) === "1") return true;
 
         const approved = window.confirm(
@@ -196,7 +202,7 @@
             return false;
         }
 
-        const clientIdKey = `nexus_migration_batch:${storageKey}`;
+        const clientIdKey = `nexus_migration_batch:${userKey}:${storageKey}`;
         let clientId = localStorage.getItem(clientIdKey);
         if (!clientId) {
             clientId = createUuid();
@@ -258,6 +264,7 @@
         resourceImport,
         migrateLegacy,
         preserveLocalBackup,
+        reportLocalOnly,
         reportSyncStatus,
         clearSyncStatus,
         requireAuth
