@@ -156,9 +156,8 @@
             window.NexusApi.preserveLocalBackup(storageKey);
             return remote.map(mapApiProject);
         } catch (error) {
-            window.NexusApi.reportSyncStatus(
+            window.NexusApi.reportLocalOnly(getStorageKey(),
                 `Projetos não sincronizados. Os dados permanecem neste navegador. ${error.message}`,
-                true
             );
             return null;
         }
@@ -363,9 +362,8 @@
                 renderProjects();
             } catch (error) {
                 projectsApiEnabled = false;
-                window.NexusApi.reportSyncStatus(
+                window.NexusApi.reportLocalOnly(getStorageKey(),
                     `O projeto foi mantido neste navegador, mas não chegou ao servidor. ${error.message}`,
-                    true
                 );
             }
         }
@@ -379,9 +377,8 @@
                 });
             } catch (error) {
                 projectsApiEnabled = false;
-                window.NexusApi.reportSyncStatus(
+                window.NexusApi.reportLocalOnly(getStorageKey(),
                     `As alterações do projeto não foram sincronizadas. ${error.message}`,
-                    true
                 );
             }
         }
@@ -392,9 +389,8 @@
                 await window.NexusApi.resourceDelete("projects", projectId);
             } catch (error) {
                 projectsApiEnabled = false;
-                window.NexusApi.reportSyncStatus(
+                window.NexusApi.reportLocalOnly(getStorageKey(),
                     `O projeto não foi excluído do servidor. ${error.message}`,
-                    true
                 );
             }
         }
