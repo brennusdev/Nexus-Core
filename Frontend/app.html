@@ -1120,6 +1120,7 @@
                                         content: encodeQuickNoteContent(localNote)
                                     });
                                     localNote.id = created.id;
+                                    window.NexusApi.clearSyncStatus();
                                     saveNotes(notes);
                                     renderNotes();
                                 } catch (error) {
@@ -2500,6 +2501,7 @@ toast("✅ Perfil salvo com sucesso!");
                                         content: encodeBrainNoteContent(val)
                                     });
                                     localNote.id = created.id;
+                                    window.NexusApi.clearSyncStatus();
                                     saveNotes();
                                     renderBrainNotes();
                                 } catch (error) {
