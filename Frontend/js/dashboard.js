@@ -717,17 +717,40 @@ data.forEach((v, i) => {
     const TODO_STORAGE_KEY = "nexus_todos";
     let todoFilter = "pending";
     let todos = JSON.parse(localStorage.getItem(TODO_STORAGE_KEY) || "[]");
-
-    if (!todos.length) {
-        todos = [
-            { id: Date.now(), text: "Revisar projeto Nexus", done: false, createdAt: Date.now() },
-            { id: Date.now() + 1, text: "Estudar FastAPI 30min", done: false, createdAt: Date.now() },
-            { id: Date.now() + 2, text: "Treinar 1h", done: true, createdAt: Date.now() }
-        ];
-    }
+    let todosApiEnabled = false;
+    const defaultTodos = [
+        { id: Date.now(), text: "Revisar projeto Nexus", done: false, createdAt: Date.now() },
+        { id: Date.now() + 1, text: "Estudar FastAPI 30min", done: false, createdAt: Date.now() },
+        { id: Date.now() + 2, text: "Treinar 1h", done: true, createdAt: Date.now() }
+    ];
+    if (!todos.length) todos = defaultTodos;
 
     function saveTodos() {
         localStorage.setItem(TODO_STORAGE_KEY, JSON.stringify(todos));
+    }
+
+    function mapApiTask(task) {
+        return { id: task.id, text: task.title, done: task.completed, createdAt: task.created_at };
+    }
+
+    async function loadTodosFromApi() {
+        if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
+        try {
+            const remote = await window.NexusApi.resourceList("tasks");
+            todos = remote.map(mapApiTask);
+            todosApiEnabled = true;
+            saveTodos();
+            renderTodos();
+        } catch (error) {
+            // Offline/API indisponível: manter o estado local existente.
+        }
+    }
+
+    async function syncTodo(task) {
+        if (!todosApiEnabled) return;
+        try {
+            await window.NexusApi.resourceUpdate("tasks", task.id, { completed: task.done });
+        } catch (error) { todosApiEnabled = false; }
     }
 
     function getVisibleTodos() {
@@ -776,12 +799,21 @@ data.forEach((v, i) => {
     //         que existia aqui foi removida (strict mode = SyntaxError).
 
     if (todoAdd && todoList) {
-        todoAdd.addEventListener("click", () => {
+        todoAdd.addEventListener("click", async () => {
             const text = prompt("Nova tarefa do dia:");
             if (!text || !text.trim()) return;
-            todos.unshift({ id: Date.now(), text: text.trim(), done: false, createdAt: Date.now() });
+            const localTask = { id: Date.now(), text: text.trim(), done: false, createdAt: Date.now() };
+            todos.unshift(localTask);
             saveTodos();
             renderTodos();
+            if (todosApiEnabled) {
+                try {
+                    const created = await window.NexusApi.resourceCreate("tasks", { title: localTask.text, completed: false });
+                    localTask.id = created.id;
+                    saveTodos();
+                    renderTodos();
+                } catch (error) { todosApiEnabled = false; }
+            }
         });
     }
 
@@ -806,6 +838,7 @@ data.forEach((v, i) => {
             task.done = checkbox.checked;
             saveTodos();
             renderTodos();
+            syncTodo(task);
         });
 
         todoList.addEventListener("click", (event) => {
@@ -815,10 +848,12 @@ data.forEach((v, i) => {
             todos = todos.filter((item) => item.id !== id);
             saveTodos();
             renderTodos();
+            if (todosApiEnabled) window.NexusApi.resourceDelete("tasks", id).catch(() => { todosApiEnabled = false; });
         });
     }
 
     renderTodos();
+    loadTodosFromApi();
 
     /* ============================================================
        9. VISÃO GERAL — legenda interativa do radar
@@ -871,9 +906,82 @@ data.forEach((v, i) => {
     }
 
     let metas = loadMetas();
+    let metasApiEnabled = false;
 
     function saveMetas() {
         localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metas));
+    }
+
+    function encodeMetaDescription(meta) {
+        return JSON.stringify({ cat: meta.cat || "outros", prog: Number(meta.prog) || 0 });
+    }
+
+    function mapApiGoal(goal) {
+        let cat = "outros";
+        let prog = goal.completed ? 100 : 0;
+        if (goal.description) {
+            try {
+                const parsed = JSON.parse(goal.description);
+                if (parsed && typeof parsed === "object") {
+                    if (META_CATS.includes(parsed.cat)) cat = parsed.cat;
+                    if (Number.isFinite(Number(parsed.prog))) prog = Math.max(0, Math.min(100, Number(parsed.prog)));
+                }
+            } catch (error) {
+                // Descrições legadas sem JSON mantêm categoria padrão.
+            }
+        }
+        return { id: goal.id, cat, text: goal.title, prog };
+    }
+
+    async function loadMetasFromApi() {
+        if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
+        try {
+            const remote = await window.NexusApi.resourceList("goals");
+            metas = remote.map(mapApiGoal);
+            metasApiEnabled = true;
+            saveMetas();
+            renderMetas();
+        } catch (error) {
+            // Offline/API indisponível: manter o estado local existente.
+        }
+    }
+
+    async function syncMetaCreate(meta) {
+        if (!metasApiEnabled) return;
+        try {
+            const created = await window.NexusApi.resourceCreate("goals", {
+                title: meta.text,
+                description: encodeMetaDescription(meta),
+                completed: meta.prog >= 100
+            });
+            meta.id = created.id;
+            saveMetas();
+            renderMetas();
+        } catch (error) {
+            metasApiEnabled = false;
+        }
+    }
+
+    async function syncMetaUpdate(meta) {
+        if (!metasApiEnabled) return;
+        try {
+            await window.NexusApi.resourceUpdate("goals", meta.id, {
+                title: meta.text,
+                description: encodeMetaDescription(meta),
+                completed: meta.prog >= 100
+            });
+        } catch (error) {
+            metasApiEnabled = false;
+        }
+    }
+
+    async function syncMetaDelete(id) {
+        if (!metasApiEnabled) return;
+        try {
+            await window.NexusApi.resourceDelete("goals", id);
+        } catch (error) {
+            metasApiEnabled = false;
+        }
     }
 
     // Renderiza todas as metas nas categorias
@@ -934,7 +1042,7 @@ data.forEach((v, i) => {
     });
 
     if (metaForm) {
-        metaForm.addEventListener("submit", (e) => {
+        metaForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             const text = metaText.value.trim();
             if (!text) return;
@@ -943,13 +1051,24 @@ data.forEach((v, i) => {
 
             if (editingMetaId) {
                 const m = metas.find((x) => x.id === editingMetaId);
-                if (m) { m.text = text; m.cat = cat; m.prog = prog; }
-            } else {
-                metas.push({ id: Date.now(), cat, text, prog });
+                if (m) {
+                    m.text = text;
+                    m.cat = cat;
+                    m.prog = prog;
+                    saveMetas();
+                    renderMetas();
+                    closeMetaForm();
+                    await syncMetaUpdate(m);
+                    return;
+                }
             }
+
+            const meta = { id: Date.now(), cat, text, prog };
+            metas.push(meta);
             saveMetas();
             renderMetas();
             closeMetaForm();
+            await syncMetaCreate(meta);
         });
     }
 
@@ -968,8 +1087,10 @@ data.forEach((v, i) => {
             metas = metas.filter((x) => x.id !== id);
             saveMetas();
             renderMetas();
+            syncMetaDelete(id);
         }
     });
 
     renderMetas();
+    loadMetasFromApi();
 })();
