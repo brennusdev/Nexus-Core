@@ -29,7 +29,11 @@ config = context.config
 
 # Sobrepoem sqlalchemy.url com a DATABASE_URL real do .env.
 if app_config.DATABASE_URL:
-    config.set_main_option("sqlalchemy.url", app_config.DATABASE_URL)
+    # ConfigParser interpreta '%' como interpolacao; URLs de conexao podem
+    # conter esse caractere em senhas. Escapar evita falha no deploy.
+    config.set_main_option(
+        "sqlalchemy.url", app_config.DATABASE_URL.replace("%", "%%")
+    )
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
