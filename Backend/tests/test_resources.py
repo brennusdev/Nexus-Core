@@ -1,4 +1,5 @@
 import os
+from uuid import uuid4
 
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test-only-signing-key-with-at-least-32-characters"
@@ -34,19 +35,70 @@ def test_authenticated_resource_crud_and_user_isolation():
             token = client.post("/auth/login", json={"email": "first@example.com", "password": "password1"}).json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}
 
-            created = client.post("/tasks", headers=headers, json={"title": "Ship phase 2", "description": "Backend", "completed": False})
-            assert created.status_code == 201
-            task_id = created.json()["id"]
-            assert created.json()["user_id"] == first.json()["id"]
-            assert client.get("/tasks", headers=headers).json()[0]["title"] == "Ship phase 2"
-            assert client.patch(f"/tasks/{task_id}", headers=headers, json={"completed": True}).json()["completed"] is True
-            assert client.delete(f"/tasks/{task_id}", headers=headers).status_code == 204
-
             other_token = client.post("/auth/login", json={"email": "second@example.com", "password": "password2"}).json()["access_token"]
             other_headers = {"Authorization": f"Bearer {other_token}"}
-            foreign = client.post("/goals", headers=other_headers, json={"title": "Private goal"})
-            assert client.get(f"/goals/{foreign.json()['id']}", headers=headers).status_code == 404
+
+            resources = [
+                ("tasks", {"title": "Ship phase 2", "description": "Backend", "completed": False}, {"completed": True}),
+                ("goals", {"title": "Private goal", "description": "{}", "completed": False}, {"completed": True}),
+                ("notes", {"title": "Design note", "content": "Important"}, {"content": "Updated"}),
+                ("projects", {"name": "Nexus", "description": "{}"}, {"description": "{\"templateId\":\"fastapi\"}"}),
+            ]
+            for resource, create_payload, update_payload in resources:
+                created = client.post(f"/{resource}", headers=headers, json=create_payload)
+                assert created.status_code == 201
+                item_id = created.json()["id"]
+                assert created.json()["user_id"] == first.json()["id"]
+                assert client.get(f"/{resource}", headers=headers).json()
+                assert client.get(f"/{resource}/{item_id}", headers=headers).status_code == 200
+                assert client.patch(
+                    f"/{resource}/{item_id}", headers=headers, json=update_payload
+                ).status_code == 200
+                assert client.get(f"/{resource}", headers=other_headers).json() == []
+                assert client.get(f"/{resource}/{item_id}", headers=other_headers).status_code == 404
+                assert client.patch(
+                    f"/{resource}/{item_id}", headers=other_headers, json=update_payload
+                ).status_code == 404
+                assert client.delete(
+                    f"/{resource}/{item_id}", headers=other_headers
+                ).status_code == 404
+                assert client.delete(f"/{resource}/{item_id}", headers=headers).status_code == 204
+                assert client.get(f"/{resource}/{item_id}", headers=headers).status_code == 404
+
             assert client.post("/notes", json={"title": "No auth", "content": "secret"}).status_code == 401
+
+            import_id = str(uuid4())
+            import_payload = {
+                "client_id": import_id,
+                "records": [
+                    {"title": "Imported one", "completed": False},
+                    {"title": "Imported two", "completed": True},
+                ],
+            }
+            imported = client.post("/migration/tasks", headers=headers, json=import_payload)
+            assert imported.status_code == 200
+            assert imported.json() == {"imported": True, "count": 2}
+            repeated = client.post("/migration/tasks", headers=headers, json=import_payload)
+            assert repeated.status_code == 200
+            assert repeated.json() == {"imported": False, "count": 0}
+            assert len(client.get("/tasks", headers=headers).json()) == 2
+            assert client.post(
+                "/migration/tasks",
+                headers=other_headers,
+                json={**import_payload, "records": [{"title": "Other user's import"}]},
+            ).json() == {"imported": True, "count": 1}
+            assert len(client.get("/tasks", headers=other_headers).json()) == 1
+
+            invalid_import = client.post(
+                "/migration/notes",
+                headers=headers,
+                json={
+                    "client_id": str(uuid4()),
+                    "records": [{"title": "Missing content"}],
+                },
+            )
+            assert invalid_import.status_code == 422
+            assert client.get("/notes", headers=headers).json() == []
     finally:
         app.dependency_overrides.pop(get_db, None)
         Base.metadata.drop_all(bind=engine)
