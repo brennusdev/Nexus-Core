@@ -11,6 +11,8 @@
     }
 
     const apiBase = (window.NEXUS_API_URL || "").replace(/\/+$/, "");
+    let syncStatusElement = null;
+    const LEGACY_RESOURCES = new Set(["tasks", "goals", "notes", "projects"]);
 
     function getToken() {
         return localStorage.getItem("nexus_token") || sessionStorage.getItem("nexus_token");
@@ -116,6 +118,110 @@
         return request(`/${resource}/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
 
+    async function resourceImport(resource, clientId, records) {
+        if (!LEGACY_RESOURCES.has(resource)) {
+            throw new Error("Tipo de dado legado não suportado.");
+        }
+        return request(`/migration/${resource}`, {
+            method: "POST",
+            body: JSON.stringify({ client_id: clientId, records })
+        });
+    }
+
+    function reportSyncStatus(message, isError) {
+        if (!document.body) return;
+        if (!syncStatusElement) {
+            syncStatusElement = document.createElement("div");
+            syncStatusElement.setAttribute("role", "status");
+            syncStatusElement.setAttribute("aria-live", "polite");
+            Object.assign(syncStatusElement.style, {
+                position: "fixed",
+                top: "12px",
+                left: "50%",
+                transform: "translateX(-50%)",
+                zIndex: "99999",
+                maxWidth: "min(92vw, 720px)",
+                padding: "12px 18px",
+                borderRadius: "8px",
+                color: "#fff",
+                fontSize: "14px",
+                boxShadow: "0 4px 18px rgba(0,0,0,.2)"
+            });
+            document.body.appendChild(syncStatusElement);
+        }
+        syncStatusElement.style.background = isError ? "#9b2c2c" : "#236b4a";
+        syncStatusElement.textContent = message;
+        syncStatusElement.hidden = !message;
+    }
+
+    function clearSyncStatus() {
+        if (syncStatusElement) syncStatusElement.hidden = true;
+    }
+
+    function preserveLocalBackup(storageKey) {
+        const data = localStorage.getItem(storageKey);
+        if (!data) return;
+        const userKey = encodeURIComponent(localStorage.getItem("nexus_user") || "unknown");
+        const backupKey = `nexus_backup:${userKey}:${storageKey}`;
+        if (!localStorage.getItem(backupKey)) {
+            localStorage.setItem(backupKey, data);
+        }
+    }
+
+    function createUuid() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return window.crypto.randomUUID();
+        }
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+            const random = Math.random() * 16 | 0;
+            return (character === "x" ? random : (random & 3 | 8)).toString(16);
+        });
+    }
+
+    async function migrateLegacy(resource, storageKey, records) {
+        if (!getToken() || !Array.isArray(records) || records.length === 0) return true;
+        const completeKey = `nexus_migration_complete:${storageKey}`;
+        if (localStorage.getItem(completeKey) === "1") return true;
+
+        const approved = window.confirm(
+            `Encontramos ${records.length} registro(s) salvo(s) neste navegador em "${storageKey}". ` +
+            "Deseja importá-los para sua conta? Os dados locais serão mantidos como backup. " +
+            "Se já houver cópias na conta, a importação poderá criar duplicatas."
+        );
+        if (!approved) {
+            reportSyncStatus(
+                "Importação cancelada. Os dados continuam apenas neste navegador e ainda não estão sincronizados.",
+                true
+            );
+            return false;
+        }
+
+        const clientIdKey = `nexus_migration_batch:${storageKey}`;
+        let clientId = localStorage.getItem(clientIdKey);
+        if (!clientId) {
+            clientId = createUuid();
+            localStorage.setItem(clientIdKey, clientId);
+        }
+
+        try {
+            const result = await resourceImport(resource, clientId, records);
+            localStorage.setItem(completeKey, "1");
+            reportSyncStatus(
+                result.imported
+                    ? `${result.count} registro(s) importado(s). O backup local foi mantido.`
+                    : "Esta importação já havia sido concluída. O backup local foi mantido.",
+                false
+            );
+            return true;
+        } catch (error) {
+            reportSyncStatus(
+                `Não foi possível importar os dados de "${storageKey}". O backup local foi mantido. ${error.message}`,
+                true
+            );
+            return false;
+        }
+    }
+
     async function requireAuth() {
         if (!getToken()) {
             window.location.replace("index.html");
@@ -149,6 +255,11 @@
         resourceCreate,
         resourceUpdate,
         resourceDelete,
+        resourceImport,
+        migrateLegacy,
+        preserveLocalBackup,
+        reportSyncStatus,
+        clearSyncStatus,
         requireAuth
     };
 })();
