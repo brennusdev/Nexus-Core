@@ -1,5 +1,5 @@
+import json
 from typing import Any
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import ValidationError
@@ -16,12 +16,14 @@ from App.models.task import Task
 from App.models.user import User
 from App.schemas.resources import (
     GoalCreate,
+    LegacyImportRequest,
     NoteCreate,
     ProjectCreate,
     TaskCreate,
 )
 
 router = APIRouter(prefix="/migration", tags=["Legacy data migration"])
+MAX_IMPORT_BYTES = 2 * 1024 * 1024
 
 RESOURCE_CONFIG: dict[str, tuple[type[Any], type[Any]]] = {
     "tasks": (Task, TaskCreate),
@@ -34,24 +36,21 @@ RESOURCE_CONFIG: dict[str, tuple[type[Any], type[Any]]] = {
 @router.post("/{resource}", status_code=status.HTTP_200_OK)
 def import_legacy_data(
     resource: str,
-    payload: dict[str, Any],
+    payload: LegacyImportRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     if resource not in RESOURCE_CONFIG:
         raise HTTPException(status_code=404, detail="Unsupported resource.")
 
-    client_id = payload.get("client_id")
-    records = payload.get("records")
-    if not isinstance(client_id, str):
-        raise HTTPException(status_code=422, detail="client_id must be a UUID.")
-    try:
-        client_id = str(UUID(client_id))
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail="client_id must be a UUID.") from exc
+    payload_size = len(
+        json.dumps(payload.model_dump(mode="json"), ensure_ascii=False).encode("utf-8")
+    )
+    if payload_size > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Import payload exceeds the 2 MiB limit.")
 
-    if not isinstance(records, list) or len(records) > 1000:
-        raise HTTPException(status_code=422, detail="records must be a list of at most 1000 items.")
+    client_id = str(payload.client_id)
+    records = payload.records
 
     existing = (
         db.query(LegacyImport)
