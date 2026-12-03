@@ -358,6 +358,7 @@
                     description: encodeProjectDescription(project)
                 });
                 project.id = String(created.id);
+                window.NexusApi.clearSyncStatus();
                 saveProjects(projects);
                 renderProjects();
             } catch (error) {
@@ -375,6 +376,7 @@
                     name: project.name,
                     description: encodeProjectDescription(project)
                 });
+                window.NexusApi.clearSyncStatus();
             } catch (error) {
                 projectsApiEnabled = false;
                 window.NexusApi.reportLocalOnly(getStorageKey(),
@@ -387,6 +389,7 @@
             if (!projectsApiEnabled) return;
             try {
                 await window.NexusApi.resourceDelete("projects", projectId);
+                window.NexusApi.clearSyncStatus();
             } catch (error) {
                 projectsApiEnabled = false;
                 window.NexusApi.reportLocalOnly(getStorageKey(),
