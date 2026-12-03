@@ -736,13 +736,23 @@ data.forEach((v, i) => {
     async function loadTodosFromApi() {
         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
         try {
+            const legacy = localStorage.getItem(TODO_STORAGE_KEY);
+            if (legacy && !await window.NexusApi.migrateLegacy(
+                "tasks",
+                TODO_STORAGE_KEY,
+                todos.map((todo) => ({ title: todo.text, completed: Boolean(todo.done) }))
+            )) return;
             const remote = await window.NexusApi.resourceList("tasks");
+            window.NexusApi.preserveLocalBackup(TODO_STORAGE_KEY);
             todos = remote.map(mapApiTask);
             todosApiEnabled = true;
             saveTodos();
             renderTodos();
         } catch (error) {
-            // Offline/API indisponível: manter o estado local existente.
+            window.NexusApi.reportSyncStatus(
+                `Tarefas não sincronizadas. Os dados permanecem neste navegador. ${error.message}`,
+                true
+            );
         }
     }
 
@@ -750,7 +760,13 @@ data.forEach((v, i) => {
         if (!todosApiEnabled) return;
         try {
             await window.NexusApi.resourceUpdate("tasks", task.id, { completed: task.done });
-        } catch (error) { todosApiEnabled = false; }
+        } catch (error) {
+            todosApiEnabled = false;
+            window.NexusApi.reportSyncStatus(
+                `A tarefa foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
+                true
+            );
+        }
     }
 
     function getVisibleTodos() {
@@ -803,17 +819,22 @@ data.forEach((v, i) => {
             const text = prompt("Nova tarefa do dia:");
             if (!text || !text.trim()) return;
             const localTask = { id: Date.now(), text: text.trim(), done: false, createdAt: Date.now() };
-            todos.unshift(localTask);
-            saveTodos();
-            renderTodos();
             if (todosApiEnabled) {
                 try {
                     const created = await window.NexusApi.resourceCreate("tasks", { title: localTask.text, completed: false });
                     localTask.id = created.id;
-                    saveTodos();
-                    renderTodos();
-                } catch (error) { todosApiEnabled = false; }
+                    window.NexusApi.clearSyncStatus();
+                } catch (error) {
+                    todosApiEnabled = false;
+                    window.NexusApi.reportSyncStatus(
+                        `A tarefa não chegou ao servidor. Ela foi mantida neste navegador. ${error.message}`,
+                        true
+                    );
+                }
             }
+            todos.unshift(localTask);
+            saveTodos();
+            renderTodos();
         });
     }
 
@@ -829,26 +850,52 @@ data.forEach((v, i) => {
     }
 
     if (todoList) {
-        todoList.addEventListener("change", (event) => {
+        todoList.addEventListener("change", async (event) => {
             const checkbox = event.target.closest('input[type="checkbox"]');
             if (!checkbox) return;
             const id = Number(checkbox.dataset.id);
             const task = todos.find((item) => item.id === id);
             if (!task) return;
+            const previousDone = task.done;
+            if (todosApiEnabled) {
+                try {
+                    await window.NexusApi.resourceUpdate("tasks", task.id, { completed: checkbox.checked });
+                    window.NexusApi.clearSyncStatus();
+                } catch (error) {
+                    todosApiEnabled = false;
+                    checkbox.checked = previousDone;
+                    window.NexusApi.reportSyncStatus(
+                        `A tarefa não foi sincronizada; nenhuma alteração foi aplicada no servidor. ${error.message}`,
+                        true
+                    );
+                    return;
+                }
+            }
             task.done = checkbox.checked;
             saveTodos();
             renderTodos();
-            syncTodo(task);
         });
 
-        todoList.addEventListener("click", (event) => {
+        todoList.addEventListener("click", async (event) => {
             const btn = event.target.closest(".todo-del");
             if (!btn) return;
             const id = Number(btn.dataset.id);
+            if (todosApiEnabled) {
+                try {
+                    await window.NexusApi.resourceDelete("tasks", id);
+                    window.NexusApi.clearSyncStatus();
+                } catch (error) {
+                    todosApiEnabled = false;
+                    window.NexusApi.reportSyncStatus(
+                        `A tarefa não foi excluída do servidor. ${error.message}`,
+                        true
+                    );
+                    return;
+                }
+            }
             todos = todos.filter((item) => item.id !== id);
             saveTodos();
             renderTodos();
-            if (todosApiEnabled) window.NexusApi.resourceDelete("tasks", id).catch(() => { todosApiEnabled = false; });
         });
     }
 
@@ -936,13 +983,27 @@ data.forEach((v, i) => {
     async function loadMetasFromApi() {
         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
         try {
+            const legacy = localStorage.getItem(META_STORAGE_KEY);
+            if (legacy && !await window.NexusApi.migrateLegacy(
+                "goals",
+                META_STORAGE_KEY,
+                metas.map((meta) => ({
+                    title: meta.text,
+                    description: encodeMetaDescription(meta),
+                    completed: Number(meta.prog) >= 100
+                }))
+            )) return;
             const remote = await window.NexusApi.resourceList("goals");
+            window.NexusApi.preserveLocalBackup(META_STORAGE_KEY);
             metas = remote.map(mapApiGoal);
             metasApiEnabled = true;
             saveMetas();
             renderMetas();
         } catch (error) {
-            // Offline/API indisponível: manter o estado local existente.
+            window.NexusApi.reportSyncStatus(
+                `Metas não sincronizadas. Os dados permanecem neste navegador. ${error.message}`,
+                true
+            );
         }
     }
 
@@ -958,7 +1019,10 @@ data.forEach((v, i) => {
             saveMetas();
             renderMetas();
         } catch (error) {
-            metasApiEnabled = false;
+            window.NexusApi.reportSyncStatus(
+                `A meta foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
+                true
+            );
         }
     }
 
@@ -971,7 +1035,10 @@ data.forEach((v, i) => {
                 completed: meta.prog >= 100
             });
         } catch (error) {
-            metasApiEnabled = false;
+            window.NexusApi.reportSyncStatus(
+                `A meta foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
+                true
+            );
         }
     }
 
@@ -980,7 +1047,10 @@ data.forEach((v, i) => {
         try {
             await window.NexusApi.resourceDelete("goals", id);
         } catch (error) {
-            metasApiEnabled = false;
+            window.NexusApi.reportSyncStatus(
+                `A meta não foi excluída do servidor. ${error.message}`,
+                true
+            );
         }
     }
 
