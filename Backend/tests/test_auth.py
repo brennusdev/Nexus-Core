@@ -98,7 +98,7 @@ def test_registration_rejects_password_over_bcrypt_byte_limit():
     assert response.status_code == 422
 
 
-def test_root_and_health_endpoints():
+def test_root_version_health_and_cors_endpoints():
     with TestClient(app) as client:
         root = client.get("/")
         assert root.status_code == 200
@@ -107,7 +107,25 @@ def test_root_and_health_endpoints():
             "version": app.version,
             "status": "running",
         }
+        assert root.headers["X-Request-ID"]
+
+        version = client.get("/version")
+        assert version.status_code == 200
+        assert version.json()["project"] == "Nexus Core API"
+        assert version.json()["version"] == app.version
+        assert version.json()["environment"] == "test"
 
         health = client.get("/health")
         assert health.status_code == 200
         assert health.json() == {"status": "healthy", "database": "up"}
+
+        preflight = client.options(
+            "/auth/login",
+            headers={
+                "Origin": "http://localhost:5500",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == "http://localhost:5500"
