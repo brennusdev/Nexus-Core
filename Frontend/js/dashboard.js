@@ -749,22 +749,8 @@ data.forEach((v, i) => {
             saveTodos();
             renderTodos();
         } catch (error) {
-            window.NexusApi.reportSyncStatus(
+            window.NexusApi.reportLocalOnly(TODO_STORAGE_KEY,
                 `Tarefas não sincronizadas. Os dados permanecem neste navegador. ${error.message}`,
-                true
-            );
-        }
-    }
-
-    async function syncTodo(task) {
-        if (!todosApiEnabled) return;
-        try {
-            await window.NexusApi.resourceUpdate("tasks", task.id, { completed: task.done });
-        } catch (error) {
-            todosApiEnabled = false;
-            window.NexusApi.reportSyncStatus(
-                `A tarefa foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
-                true
             );
         }
     }
@@ -826,9 +812,8 @@ data.forEach((v, i) => {
                     window.NexusApi.clearSyncStatus();
                 } catch (error) {
                     todosApiEnabled = false;
-                    window.NexusApi.reportSyncStatus(
+                    window.NexusApi.reportLocalOnly(TODO_STORAGE_KEY,
                         `A tarefa não chegou ao servidor. Ela foi mantida neste navegador. ${error.message}`,
-                        true
                     );
                 }
             }
@@ -864,9 +849,8 @@ data.forEach((v, i) => {
                 } catch (error) {
                     todosApiEnabled = false;
                     checkbox.checked = previousDone;
-                    window.NexusApi.reportSyncStatus(
+                    window.NexusApi.reportLocalOnly(TODO_STORAGE_KEY,
                         `A tarefa não foi sincronizada; nenhuma alteração foi aplicada no servidor. ${error.message}`,
-                        true
                     );
                     return;
                 }
@@ -886,9 +870,8 @@ data.forEach((v, i) => {
                     window.NexusApi.clearSyncStatus();
                 } catch (error) {
                     todosApiEnabled = false;
-                    window.NexusApi.reportSyncStatus(
+                    window.NexusApi.reportLocalOnly(TODO_STORAGE_KEY,
                         `A tarefa não foi excluída do servidor. ${error.message}`,
-                        true
                     );
                     return;
                 }
@@ -1000,9 +983,8 @@ data.forEach((v, i) => {
             saveMetas();
             renderMetas();
         } catch (error) {
-            window.NexusApi.reportSyncStatus(
+            window.NexusApi.reportLocalOnly(META_STORAGE_KEY,
                 `Metas não sincronizadas. Os dados permanecem neste navegador. ${error.message}`,
-                true
             );
         }
     }
@@ -1019,9 +1001,8 @@ data.forEach((v, i) => {
             saveMetas();
             renderMetas();
         } catch (error) {
-            window.NexusApi.reportSyncStatus(
+            window.NexusApi.reportLocalOnly(META_STORAGE_KEY,
                 `A meta foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
-                true
             );
         }
     }
@@ -1035,9 +1016,8 @@ data.forEach((v, i) => {
                 completed: meta.prog >= 100
             });
         } catch (error) {
-            window.NexusApi.reportSyncStatus(
+            window.NexusApi.reportLocalOnly(META_STORAGE_KEY,
                 `A meta foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
-                true
             );
         }
     }
@@ -1047,9 +1027,8 @@ data.forEach((v, i) => {
         try {
             await window.NexusApi.resourceDelete("goals", id);
         } catch (error) {
-            window.NexusApi.reportSyncStatus(
+            window.NexusApi.reportLocalOnly(META_STORAGE_KEY,
                 `A meta não foi excluída do servidor. ${error.message}`,
-                true
             );
         }
     }
