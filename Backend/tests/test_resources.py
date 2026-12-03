@@ -45,6 +45,8 @@ def test_authenticated_resource_crud_and_user_isolation():
                 ("projects", {"name": "Nexus", "description": "{}"}, {"description": "{\"templateId\":\"fastapi\"}"}),
             ]
             for resource, create_payload, update_payload in resources:
+                assert client.get(f"/{resource}").status_code == 401
+                assert client.post(f"/{resource}", json=create_payload).status_code == 401
                 created = client.post(f"/{resource}", headers=headers, json=create_payload)
                 assert created.status_code == 201
                 item_id = created.json()["id"]
@@ -67,21 +69,26 @@ def test_authenticated_resource_crud_and_user_isolation():
 
             assert client.post("/notes", json={"title": "No auth", "content": "secret"}).status_code == 401
 
-            import_id = str(uuid4())
-            import_payload = {
-                "client_id": import_id,
-                "records": [
-                    {"title": "Imported one", "completed": False},
-                    {"title": "Imported two", "completed": True},
-                ],
-            }
-            imported = client.post("/migration/tasks", headers=headers, json=import_payload)
-            assert imported.status_code == 200
-            assert imported.json() == {"imported": True, "count": 2}
-            repeated = client.post("/migration/tasks", headers=headers, json=import_payload)
-            assert repeated.status_code == 200
-            assert repeated.json() == {"imported": False, "count": 0}
-            assert len(client.get("/tasks", headers=headers).json()) == 2
+            import_payloads = [
+                ("tasks", [{"title": "Imported task", "completed": False}]),
+                ("goals", [{"title": "Imported goal", "description": "{}", "completed": False}]),
+                ("notes", [{"title": "Imported note", "content": "Legacy body"}]),
+                ("projects", [{"name": "Imported project", "description": "{}"}]),
+            ]
+            for resource, records in import_payloads:
+                import_payload = {"client_id": str(uuid4()), "records": records}
+                imported = client.post(
+                    f"/migration/{resource}", headers=headers, json=import_payload
+                )
+                assert imported.status_code == 200
+                assert imported.json() == {"imported": True, "count": 1}
+                repeated = client.post(
+                    f"/migration/{resource}", headers=headers, json=import_payload
+                )
+                assert repeated.status_code == 200
+                assert repeated.json() == {"imported": False, "count": 0}
+
+            assert len(client.get("/tasks", headers=headers).json()) == 1
             assert client.post(
                 "/migration/tasks",
                 headers=other_headers,
@@ -98,7 +105,19 @@ def test_authenticated_resource_crud_and_user_isolation():
                 },
             )
             assert invalid_import.status_code == 422
-            assert client.get("/notes", headers=headers).json() == []
+            assert len(client.get("/notes", headers=headers).json()) == 1
+            oversized_import = client.post(
+                "/migration/notes",
+                headers=headers,
+                json={
+                    "client_id": str(uuid4()),
+                    "records": [
+                        {"title": "Large note", "content": "x" * (2 * 1024 * 1024)}
+                    ],
+                },
+            )
+            assert oversized_import.status_code == 413
+            assert len(client.get("/notes", headers=headers).json()) == 1
     finally:
         app.dependency_overrides.pop(get_db, None)
         Base.metadata.drop_all(bind=engine)
