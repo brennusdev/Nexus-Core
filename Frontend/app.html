@@ -976,9 +976,8 @@
                             saveNotes(notes);
                             renderNotes();
                         } catch (error) {
-                            window.NexusApi.reportSyncStatus(
+                            window.NexusApi.reportLocalOnly(storageKey,
                                 `Notas rápidas não sincronizadas. Os dados permanecem neste navegador. ${error.message}`,
-                                true
                             );
                         }
                     }
@@ -1125,9 +1124,8 @@
                                     renderNotes();
                                 } catch (error) {
                                     notesApiEnabled = false;
-                                    window.NexusApi.reportSyncStatus(
+                                    window.NexusApi.reportLocalOnly(storageKey,
                                         `A nota foi mantida neste navegador, mas não chegou ao servidor. ${error.message}`,
-                                        true
                                     );
                                 }
                             }
@@ -1153,9 +1151,8 @@
                                             content: encodeQuickNoteContent(target)
                                         }).then(() => window.NexusApi.clearSyncStatus()).catch((error) => {
                                             notesApiEnabled = false;
-                                            window.NexusApi.reportSyncStatus(
+                                            window.NexusApi.reportLocalOnly(storageKey,
                                                 `A nota foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
-                                                true
                                             );
                                         });
                                     }
@@ -1169,9 +1166,8 @@
                                         window.NexusApi.clearSyncStatus();
                                     }).catch((error) => {
                                         notesApiEnabled = false;
-                                        window.NexusApi.reportSyncStatus(
+                                        window.NexusApi.reportLocalOnly(storageKey,
                                             `A nota não foi excluída do servidor. ${error.message}`,
-                                            true
                                         );
                                     });
                                 }
@@ -2386,9 +2382,8 @@ toast("✅ Perfil salvo com sucesso!");
                             saveNotes();
                             renderBrainNotes();
                         } catch (error) {
-                            window.NexusApi.reportSyncStatus(
+                            window.NexusApi.reportLocalOnly(NOTES_STORAGE_KEY,
                                 `Second Brain não sincronizado. Os dados permanecem neste navegador. ${error.message}`,
-                                true
                             );
                         }
                     }
@@ -2509,9 +2504,8 @@ toast("✅ Perfil salvo com sucesso!");
                                     renderBrainNotes();
                                 } catch (error) {
                                     notesApiEnabled = false;
-                                    window.NexusApi.reportSyncStatus(
+                                    window.NexusApi.reportLocalOnly(NOTES_STORAGE_KEY,
                                         `A ideia foi mantida neste navegador, mas não chegou ao servidor. ${error.message}`,
-                                        true
                                     );
                                 }
                             }
@@ -2531,9 +2525,8 @@ toast("✅ Perfil salvo com sucesso!");
                                     window.NexusApi.clearSyncStatus();
                                 }).catch((error) => {
                                     notesApiEnabled = false;
-                                    window.NexusApi.reportSyncStatus(
+                                    window.NexusApi.reportLocalOnly(NOTES_STORAGE_KEY,
                                         `A ideia não foi excluída do servidor. ${error.message}`,
-                                        true
                                     );
                                 });
                             }
