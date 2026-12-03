@@ -998,6 +998,7 @@ data.forEach((v, i) => {
                 completed: meta.prog >= 100
             });
             meta.id = created.id;
+            window.NexusApi.clearSyncStatus();
             saveMetas();
             renderMetas();
         } catch (error) {
@@ -1015,6 +1016,7 @@ data.forEach((v, i) => {
                 description: encodeMetaDescription(meta),
                 completed: meta.prog >= 100
             });
+            window.NexusApi.clearSyncStatus();
         } catch (error) {
             window.NexusApi.reportLocalOnly(META_STORAGE_KEY,
                 `A meta foi alterada apenas neste navegador; não foi sincronizada. ${error.message}`,
@@ -1026,6 +1028,7 @@ data.forEach((v, i) => {
         if (!metasApiEnabled) return;
         try {
             await window.NexusApi.resourceDelete("goals", id);
+            window.NexusApi.clearSyncStatus();
         } catch (error) {
             window.NexusApi.reportLocalOnly(META_STORAGE_KEY,
                 `A meta não foi excluída do servidor. ${error.message}`,
