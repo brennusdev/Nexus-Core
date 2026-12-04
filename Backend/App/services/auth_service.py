@@ -6,6 +6,7 @@
 #         chamadas (padrao em camadas). Facilita testes unitarios.
 # ====================================================================
 from datetime import datetime, timedelta, timezone
+import secrets
 from typing import Any
 
 from jose import jwt
@@ -28,15 +29,19 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 
-def create_access_token(subject: Any) -> str:
+def create_access_token(subject: Any, session_id: str | None = None, expires_minutes: int | None = None) -> str:
     """
     Gera um JWT de acesso assinado com SECRET_KEY/ALGORITHM do .env.
     subject: normalmente o user_id (serializavel).
     """
     expire = datetime.now(timezone.utc) + timedelta(
-        minutes=config.ACCESS_TOKEN_EXPIRE_MINUTES
+        minutes=expires_minutes or config.ACCESS_TOKEN_EXPIRE_MINUTES
     )
-    payload = {"sub": str(subject), "exp": expire}
+    payload = {
+        "sub": str(subject),
+        "exp": expire,
+        "jti": session_id or secrets.token_hex(32),
+    }
     return jwt.encode(payload, config.SECRET_KEY, algorithm=config.ALGORITHM)
 
 
@@ -46,3 +51,14 @@ def decode_access_token(token: str) -> dict | None:
         return jwt.decode(token, config.SECRET_KEY, algorithms=[config.ALGORITHM])
     except JWTError:
         return None
+
+
+def create_action_token(subject: Any, purpose: str, expires_minutes: int = 30) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
+    payload = {
+        "sub": str(subject),
+        "purpose": purpose,
+        "jti": secrets.token_hex(32),
+        "exp": expire,
+    }
+    return jwt.encode(payload, config.SECRET_KEY, algorithm=config.ALGORITHM)
