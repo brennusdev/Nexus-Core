@@ -79,3 +79,24 @@ if ENVIRONMENT == "production" and any(
     not origin.startswith("https://") for origin in CORS_ORIGINS
 ):
     raise RuntimeError("Todas as origens CORS de producao devem usar HTTPS.")
+
+
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "").strip()
+GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "").strip()
+GITHUB_REDIRECT_URI = os.getenv("GITHUB_REDIRECT_URI", "").strip()
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
+SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
+SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "").strip()
+SPOTIFY_REDIRECT_URI = os.getenv("SPOTIFY_REDIRECT_URI", "").strip()
+AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+AI_API_URL = os.getenv("AI_API_URL", "").strip()
+AI_MODEL = os.getenv("AI_MODEL", "gpt-4o-mini").strip()
+FILE_SANDBOX_ROOT = os.getenv("FILE_SANDBOX_ROOT", "").strip()
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
+SMTP_FROM = os.getenv("SMTP_FROM", "").strip()
+EMAIL_CONFIRM_URL = os.getenv("EMAIL_CONFIRM_URL", "").strip()
+PASSWORD_RESET_URL = os.getenv("PASSWORD_RESET_URL", "").strip()
