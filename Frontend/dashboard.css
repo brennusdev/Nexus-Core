@@ -815,6 +815,17 @@ Hierarquia padronizada (escala aumentada p/ visualização e tamanho):
 
 .widget--music     { grid-column: span 4; }
 
+/* --- Saudação com imagem visual do Nexus --- */
+.widget--hello {
+    background:
+        linear-gradient(135deg, rgba(2, 6, 23, .92), rgba(20, 30, 55, .72)),
+        url("imagens/nexus.png") center/cover;
+    color: #ecfeff;
+    border-color: rgba(34, 211, 238, .28);
+}
+.widget--hello .widget__title,
+.widget--hello .hello-title { color: #ecfeff; }
+
 /* --- Saudação (H3) --- */
 .hello-title {
     font-size: var(--font-size-card);
