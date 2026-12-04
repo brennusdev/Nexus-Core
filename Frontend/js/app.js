@@ -134,6 +134,27 @@
         form.addEventListener("input", (e) => setError(form, e.target.name, ""));
     });
 
+    const forgotPasswordLink = document.getElementById("forgotPasswordLink");
+    if (forgotPasswordLink) {
+        forgotPasswordLink.addEventListener("click", async (event) => {
+            event.preventDefault();
+            const emailInput = document.getElementById("login-email");
+            const email = emailInput ? emailInput.value.trim() : "";
+            if (!email) {
+                if (emailInput) emailInput.focus();
+                setError(document.getElementById("panel-login"), "email", "Informe seu e-mail para solicitar a recuperação.");
+                return;
+            }
+            try {
+                await window.NexusApi.requestPasswordReset(email);
+                setError(document.getElementById("panel-login"), "email", "");
+                window.alert("Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.");
+            } catch (err) {
+                window.alert("Não foi possível solicitar a recuperação agora.");
+            }
+        });
+    }
+
 /* --- Tema (4 fundos: claro, escuro, clássico, cyberpunk) --- */
     const themeToggle = document.getElementById("themeToggle");
 
