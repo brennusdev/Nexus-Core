@@ -405,6 +405,43 @@
         }
         .text-area:focus { border-color: var(--color-primary); }
 
+        /* ===== WIDGETS DOS MÓDULOS ===== */
+        .module-hero {
+            position: relative; overflow: hidden; min-height: 150px;
+            border-radius: 14px; margin-bottom: 16px; padding: 22px;
+            background:
+                linear-gradient(90deg, rgba(2, 6, 23, .94), rgba(2, 6, 23, .58)),
+                url("imagens/nexus.png") center/cover;
+            color: #ecfeff; border: 1px solid rgba(34, 211, 238, .22);
+        }
+        .module-hero h3 { font-size: 1.25rem; margin-bottom: 6px; }
+        .module-hero p { max-width: 620px; color: #a5d6e4; }
+        .module-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;
+        }
+        .module-card {
+            border: 1px solid var(--color-border); border-radius: 12px;
+            background: var(--color-surface-hover); padding: 16px;
+        }
+        .module-card h4 { margin-bottom: 8px; }
+        .module-card__value { font-size: 1.55rem; font-weight: 800; color: var(--color-primary); }
+        .module-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .module-list { display: grid; gap: 8px; margin-top: 12px; }
+        .module-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px;
+            background: var(--color-surface); font-size: .84rem;
+        }
+        .module-row strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .module-toggle {
+            accent-color: var(--color-primary); width: 18px; height: 18px;
+        }
+        .module-code {
+            width: 100%; min-height: 220px; resize: vertical; border: 1px solid var(--color-border);
+            border-radius: 10px; background: #07111f; color: #67e8f9;
+            padding: 14px; font-family: Consolas, monospace; outline: none;
+        }
+
 /* ===== TEMAS ===== */
         .theme-choice { display: flex; gap: 12px; margin-bottom: 18px; }
         .theme-choice--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
@@ -694,8 +731,8 @@
         </div>
     </aside>
 
-    <script src="js/config.js" defer></script>
-    <script src="js/api.js" defer></script>
+    <script src="js/config.js?v=20261204" defer></script>
+    <script src="js/api.js?v=20261204" defer></script>
     <script src="js/auth.js" defer></script>
     <script src="js/dashboard.js" defer></script>
     <script src="js/project-generator.js"></script>
@@ -720,7 +757,12 @@
                 "temas":              { icon: "🎨", title: "Temas",              desc: "Personalize o visual: claro, escuro, cores." },
                 "perfil":             { icon: "👤", title: "Perfil",             desc: "Gerencie seus dados pessoais e avatar." },
                 "seguranca":          { icon: "🔒", title: "Segurança",          desc: "Senha, autenticação em dois fatores, sessões." },
-                "backup-restore":     { icon: "💾", title: "Backup & Restore",   desc: "Backup e restauração de seus dados." }
+                "backup-restore":     { icon: "💾", title: "Backup & Restore",   desc: "Backup e restauração de seus dados." },
+                "calculadora":        { icon: "🧮", title: "Calculadora",       desc: "Cálculos rápidos dentro do Nexus." },
+                "conversor":          { icon: "💱", title: "Conversor",         desc: "Conversão rápida de valores." },
+                "cronometro":         { icon: "⏱️", title: "Cronômetro",        desc: "Controle de tempo e ciclos." },
+                "notificacoes":       { icon: "🔔", title: "Notificações",      desc: "Alertas e eventos da conta." },
+                "pomodoro":           { icon: "🍅", title: "Modo Foco",         desc: "Ciclo Pomodoro de concentração." }
             };
 
             const params = new URLSearchParams(window.location.search);
@@ -784,7 +826,261 @@
                 { id: "vermelho",hex: "#ef4444" }
             ];
 
+            function escapeModule(value) {
+                return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+                    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+                })[character]);
+            }
+
+            function renderModuleHero(title, description) {
+                return `
+                    <div class="module-hero">
+                        <h3>${escapeModule(title)}</h3>
+                        <p>${escapeModule(description)}</p>
+                    </div>`;
+            }
+
             const RENDERERS = {
+                "calculadora": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `${renderModuleHero("Calculadora", "Cálculos rápidos sem sair do Nexus.")}<div class="module-grid"><article class="module-card"><input class="form-field__input" id="calcA" type="number" placeholder="Valor A"><input class="form-field__input" id="calcB" type="number" placeholder="Valor B" style="margin-top:8px"><div class="module-actions"><button class="btn" data-op="+">+</button><button class="btn" data-op="-">−</button><button class="btn" data-op="*">×</button><button class="btn" data-op="/">÷</button></div><div class="module-card__value" id="calcResult">—</div></article></div>`;
+                    document.querySelectorAll("[data-op]").forEach((button) => button.addEventListener("click", () => {
+                        const a = Number(document.getElementById("calcA").value);
+                        const b = Number(document.getElementById("calcB").value);
+                        let result = NaN;
+                        if (button.dataset.op === "+") result = a + b;
+                        if (button.dataset.op === "-") result = a - b;
+                        if (button.dataset.op === "*") result = a * b;
+                        if (button.dataset.op === "/") result = b === 0 ? NaN : a / b;
+                        document.getElementById("calcResult").textContent = Number.isFinite(result) ? String(result) : "Divisão inválida";
+                    }));
+                },
+                "conversor": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `${renderModuleHero("Conversor", "Conversão rápida de moeda e unidades.")}<div class="module-grid"><article class="module-card"><h4>Moeda fixa</h4><input class="form-field__input" id="convertValue" type="number" value="1"><div class="module-actions"><button class="btn" data-currency="usd">USD → BRL</button><button class="btn" data-currency="brl">BRL → USD</button></div><div class="module-card__value" id="convertResult">—</div></article></div>`;
+                    document.querySelectorAll("[data-currency]").forEach((button) => button.addEventListener("click", () => {
+                        const value = Number(document.getElementById("convertValue").value);
+                        const rate = 5.2;
+                        document.getElementById("convertResult").textContent = button.dataset.currency === "usd"
+                            ? `R$ ${(value * rate).toFixed(2)}`
+                            : `$ ${(value / rate).toFixed(2)}`;
+                    }));
+                },
+                "cronometro": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `${renderModuleHero("Cronômetro", "Controle de tempo e ciclos de foco.")}<div class="module-card" style="text-align:center"><div class="module-card__value" id="stopwatchValue">00:00:00</div><div class="module-actions" style="justify-content:center"><button class="btn btn--primary" id="stopwatchStart">Iniciar</button><button class="btn" id="stopwatchPause">Pausar</button><button class="btn" id="stopwatchReset">Zerar</button></div></div>`;
+                    let started = 0, elapsed = 0, timer = null;
+                    const value = document.getElementById("stopwatchValue");
+                    const render = () => {
+                        const total = elapsed + (started ? Date.now() - started : 0);
+                        const seconds = Math.floor(total / 1000);
+                        value.textContent = `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+                    };
+                    document.getElementById("stopwatchStart").addEventListener("click", () => { if (!started) { started = Date.now(); timer = setInterval(render, 250); } });
+                    document.getElementById("stopwatchPause").addEventListener("click", () => { if (started) { elapsed += Date.now() - started; started = 0; clearInterval(timer); render(); } });
+                    document.getElementById("stopwatchReset").addEventListener("click", () => { elapsed = 0; started = 0; clearInterval(timer); render(); });
+                },
+                "notificacoes": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `${renderModuleHero("Notificações", "Central persistente de alertas da conta.")}<div id="notificationList" class="module-list">Carregando...</div><div class="module-actions"><button class="btn btn--primary" id="createNotification">Criar alerta de teste</button></div>`;
+                    const load = () => window.NexusApi.notificationsList().then((items) => {
+                        document.getElementById("notificationList").innerHTML = items.length ? items.map((item) =>
+                            `<div class="module-row"><strong>${escapeModule(item.title)}</strong><span>${escapeModule(item.message)}</span></div>`
+                        ).join("") : '<div class="module-row"><strong>Nenhum alerta</strong><span>O centro está vazio</span></div>';
+                    }).catch((error) => { document.getElementById("notificationList").textContent = error.message; });
+                    load();
+                    document.getElementById("createNotification").addEventListener("click", async () => {
+                        try {
+                            await window.NexusApi.createNotification({ title: "Notificação Nexus", message: "Alerta criado pelo painel.", kind: "info" });
+                            toast("Notificação criada.");
+                            load();
+                        } catch (error) { toast(error.message); }
+                    });
+                },
+                "pomodoro": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `${renderModuleHero("Modo Foco", "Ciclo de concentração do Nexus.")}<div class="module-card" style="text-align:center"><div class="module-card__value" id="pomodoroValue">25:00</div><div class="module-actions" style="justify-content:center"><button class="btn btn--primary" id="pomodoroStart">Iniciar</button><button class="btn" id="pomodoroReset">Zerar</button></div></div>`;
+                    let remaining = 25 * 60, timer = null;
+                    const value = document.getElementById("pomodoroValue");
+                    const render = () => { value.textContent = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`; };
+                    document.getElementById("pomodoroStart").addEventListener("click", () => { if (timer) return; timer = setInterval(() => { remaining = Math.max(0, remaining - 1); render(); if (!remaining) clearInterval(timer); }, 1000); });
+                    document.getElementById("pomodoroReset").addEventListener("click", () => { clearInterval(timer); timer = null; remaining = 25 * 60; render(); });
+                },
+                "cyber-desk": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Cyber Desk", "Centro de trabalho do Nexus: atalhos, estado dos dispositivos e projetos ativos.")}
+                            <div class="module-grid">
+                                <article class="module-card"><h4>🖥️ Ambiente</h4><div class="module-card__value">Desktop</div><p>Workspace principal ativo</p></article>
+                                <article class="module-card"><h4>🔌 Conexões</h4><div class="module-card__value">API</div><p>Sincronização configurável</p></article>
+                                <article class="module-card"><h4>📁 Workspace</h4><div class="module-card__value">Nexus Core</div><p>Ambiente local aberto</p></article>
+                            </div>
+                            <div class="module-actions">
+                                <a class="btn btn--primary" href="dashboard.html">Abrir Dashboard</a>
+                                <a class="btn" href="app.html?app=project-generator">Novo projeto</a>
+                                <a class="btn" href="app.html?app=terminal">Abrir terminal</a>
+                            </div>
+                        </div>`;
+                },
+                "code-vault": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Code Vault", "Repositórios, projetos e links de código organizados em um único cofre.")}
+                            <div id="vaultProjects" class="module-list">Carregando projetos...</div>
+                            <div class="module-actions"><a class="btn btn--primary" href="app.html?app=project-generator">Criar projeto</a><a class="btn" href="app.html?app=snippets">Gerenciar snippets</a></div>
+                        </div>`;
+                    const target = document.getElementById("vaultProjects");
+                    window.NexusApi.resourceList("projects").then((projects) => {
+                        target.innerHTML = projects.length ? projects.map((project) => `
+                            <div class="module-row">
+                                <strong>${escapeModule(project.name)}</strong>
+                                <span>${project.repository || "Sem repositório"}</span>
+                            </div>`).join("") : '<div class="module-row"><strong>Nenhum projeto salvo</strong><span>Use o Project Generator</span></div>';
+                    }).catch(() => {
+                        let localProjects = [];
+                        try { localProjects = JSON.parse(localStorage.getItem("nexus_projects") || "[]"); } catch (_) {}
+                        target.innerHTML = localProjects.length ? localProjects.map((project) =>
+                            `<div class="module-row"><strong>${escapeModule(project.name)}</strong><span>Backup local</span></div>`
+                        ).join("") : '<div class="module-row"><strong>Nenhum projeto salvo</strong><span>Backup local vazio</span></div>';
+                    });
+                },
+                "analytics-center": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Analytics Center", "Indicadores persistentes de atividades, metas e progresso da conta.")}
+                            <div class="module-grid">
+                                <article class="module-card"><h4>📋 Eventos</h4><div class="module-card__value" id="analyticsEvents">—</div></article>
+                                <article class="module-card"><h4>📈 Tipos registrados</h4><div class="module-card__value" id="analyticsTypes">—</div></article>
+                                <article class="module-card"><h4>🎯 Metas locais</h4><div class="module-card__value" id="analyticsGoals">—</div></article>
+                            </div>
+                        </div>`;
+                    let goals = [];
+                    try { goals = JSON.parse(localStorage.getItem("nexus_metas") || "[]"); } catch (_) {}
+                    document.getElementById("analyticsGoals").textContent = String(goals.length);
+                    window.NexusApi.analyticsSummary().then((summary) => {
+                        document.getElementById("analyticsEvents").textContent = String(summary.event_count);
+                        document.getElementById("analyticsTypes").textContent = String(Object.keys(summary.events).length);
+                    }).catch(() => {
+                        document.getElementById("analyticsEvents").textContent = "0";
+                        document.getElementById("analyticsTypes").textContent = "0";
+                    });
+                },
+                "automation-hub": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Automation Hub", "Rotinas locais e ações automatizáveis do Nexus.")}
+                            <div class="module-list" id="automationList"></div>
+                        </div>`;
+                    const definitions = [
+                        ["daily-summary", "Resumo diário", "Gera um resumo das tarefas e metas"],
+                        ["browser-alerts", "Alertas no navegador", "Permite notificações enquanto o Nexus estiver aberto"],
+                        ["auto-backup", "Backup automático", "Mantém exportação local para recuperação"]
+                    ];
+                    const target = document.getElementById("automationList");
+                    target.innerHTML = definitions.map(([id, title, description]) => `
+                        <label class="module-row">
+                            <span><strong>${title}</strong><br><small>${description}</small></span>
+                            <input class="module-toggle" type="checkbox" data-automation="${id}" ${localStorage.getItem(`nexus_automation:${id}`) === "1" ? "checked" : ""}>
+                        </label>`).join("");
+                    target.querySelectorAll("[data-automation]").forEach((toggle) => {
+                        toggle.addEventListener("change", () => {
+                            localStorage.setItem(`nexus_automation:${toggle.dataset.automation}`, toggle.checked ? "1" : "0");
+                            toast(toggle.checked ? "Automação ativada." : "Automação desativada.");
+                        });
+                    });
+                },
+                "database": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Database Hub", "Consultas SQL somente leitura contra o banco configurado.")}
+                            <textarea class="module-code" id="databaseSql" spellcheck="false">SELECT 1 AS health</textarea>
+                            <div class="module-actions"><button class="btn btn--primary" id="runDatabaseQuery">Executar consulta</button></div>
+                            <pre class="module-row" id="databaseResult" style="white-space:pre-wrap;min-height:80px">Aguardando consulta...</pre>
+                        </div>`;
+                    document.getElementById("runDatabaseQuery").addEventListener("click", async () => {
+                        const result = document.getElementById("databaseResult");
+                        result.textContent = "Executando...";
+                        try {
+                            const data = await window.NexusApi.databaseQuery(document.getElementById("databaseSql").value);
+                            result.textContent = JSON.stringify(data, null, 2);
+                        } catch (error) {
+                            result.textContent = error.message;
+                        }
+                    });
+                },
+                "api-hub": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("API Hub", "Estado das integrações, provedores externos e serviços de infraestrutura.")}
+                            <div class="module-grid" id="apiHubCards"></div>
+                        </div>`;
+                    const cards = document.getElementById("apiHubCards");
+                    cards.innerHTML = `<article class="module-card"><h4>🔄 GitHub</h4><p id="githubStatus">Verificando...</p></article><article class="module-card"><h4>🔴 Redis</h4><p id="redisStatus">Verificando...</p></article><article class="module-card"><h4>🎵 Spotify</h4><p>Configure em Música</p></article><article class="module-card"><h4>🧠 IA</h4><p>Configuração pelo ambiente da API</p></article>`;
+                    window.NexusApi.githubConfig().then((data) => {
+                        document.getElementById("githubStatus").textContent = data.configured ? "OAuth configurado" : "Credenciais pendentes";
+                    }).catch(() => { document.getElementById("githubStatus").textContent = "Indisponível"; });
+                    window.NexusApi.redisHealth().then((data) => {
+                        document.getElementById("redisStatus").textContent = data.status;
+                    }).catch(() => { document.getElementById("redisStatus").textContent = "Indisponível"; });
+                },
+                "file-manager": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("File Manager", "Arquivos isolados em um sandbox protegido.")}
+                            <div class="module-actions"><input class="form-field__input" id="filePath" placeholder="nome.txt"><button class="btn btn--primary" id="fileRead">Abrir</button><button class="btn" id="fileSave">Salvar</button></div>
+                            <textarea class="module-code" id="fileContent" placeholder="Conteúdo do arquivo"></textarea>
+                        </div>`;
+                    document.getElementById("fileRead").addEventListener("click", async () => {
+                        try {
+                            const data = await window.NexusApi.readFile(document.getElementById("filePath").value);
+                            document.getElementById("fileContent").value = data.content;
+                        } catch (error) { toast(error.message); }
+                    });
+                    document.getElementById("fileSave").addEventListener("click", async () => {
+                        try {
+                            await window.NexusApi.writeFile(document.getElementById("filePath").value, document.getElementById("fileContent").value);
+                            toast("Arquivo salvo no sandbox.");
+                        } catch (error) { toast(error.message); }
+                    });
+                },
+                "backup-restore": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Backup & Restore", "Exporte ou restaure tarefas, metas, notas e projetos da conta.")}
+                            <div class="module-actions"><button class="btn btn--primary" id="exportBackup">Baixar backup</button><input type="file" id="restoreBackup" accept="application/json"></div>
+                            <pre class="module-row" id="backupStatus" style="white-space:pre-wrap">Nenhuma operação executada.</pre>
+                        </div>`;
+                    document.getElementById("exportBackup").addEventListener("click", async () => {
+                        try {
+                            const backup = await window.NexusApi.backupExport();
+                            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement("a");
+                            link.href = url;
+                            link.download = `nexus-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                            link.click();
+                            URL.revokeObjectURL(url);
+                            document.getElementById("backupStatus").textContent = "Backup exportado.";
+                        } catch (error) { document.getElementById("backupStatus").textContent = error.message; }
+                    });
+                    document.getElementById("restoreBackup").addEventListener("change", async (event) => {
+                        const file = event.target.files[0];
+                        if (!file) return;
+                        try {
+                            const payload = JSON.parse(await file.text());
+                            const counts = await window.NexusApi.backupRestore(payload);
+                            document.getElementById("backupStatus").textContent = JSON.stringify(counts, null, 2);
+                        } catch (error) { document.getElementById("backupStatus").textContent = error.message; }
+                    });
+                },
                 "project-generator": function () {
                     appContent.classList.remove("app-placeholder");
                     window.NexusProjectGenerator.render(appContent, toast);
