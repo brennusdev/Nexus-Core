@@ -219,6 +219,14 @@
         });
     }
 
+    async function requestPasswordReset(email) {
+        return request("/auth/password/reset/request", {
+            method: "POST",
+            auth: false,
+            body: JSON.stringify({ email })
+        });
+    }
+
     async function githubConfig() {
         return request("/integrations/github/config");
     }
@@ -407,6 +415,7 @@
         backupRestore,
         notificationsList,
         createNotification,
+        requestPasswordReset,
         githubConfig,
         redisHealth,
         getToken,
