@@ -28,6 +28,8 @@ import App.models.goal  # noqa: E402,F401
 import App.models.note  # noqa: E402,F401
 import App.models.project  # noqa: E402,F401
 import App.models.legacy_import  # noqa: E402,F401
+import App.models.session  # noqa: E402,F401
+import App.models.advanced  # noqa: E402,F401
 from App.core.database import Base  # noqa: E402
 
 config = context.config
