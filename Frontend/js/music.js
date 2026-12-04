@@ -34,6 +34,10 @@
     // Serviço salvo anteriormente
     let selected = localStorage.getItem("nexus_music_service") || "spotify";
 
+    if (new URLSearchParams(window.location.search).get("spotify_connected") === "1") {
+        alert("Conta do Spotify vinculada com sucesso.");
+    }
+
     function render() {
         options.forEach((opt) => {
             const service = opt.dataset.service;
@@ -52,9 +56,25 @@
     });
 
     if (saveBtn) {
-        saveBtn.addEventListener("click", () => {
+        saveBtn.addEventListener("click", async () => {
             localStorage.setItem("nexus_music_service", selected);
             localStorage.setItem("nexus_music_name", serviceNames[selected]);
+
+            if (selected === "spotify" && window.NexusApi) {
+                try {
+                    const music = await window.NexusApi.musicConfig();
+                    if (!music.configured) {
+                        alert("Spotify OAuth ainda não está configurado pelo administrador.");
+                        return;
+                    }
+                    const authorization = await window.NexusApi.musicAuthorize();
+                    window.location.assign(authorization.authorize_url);
+                    return;
+                } catch (error) {
+                    alert(`Não foi possível iniciar o vínculo com Spotify: ${error.message}`);
+                    return;
+                }
+            }
 
             // Atualiza o player do dashboard (se existir)
             const mpTitle = localStorage.getItem("nexus_music_name");
