@@ -129,3 +129,83 @@ def test_root_version_health_and_cors_endpoints():
         )
         assert preflight.status_code == 200
         assert preflight.headers["access-control-allow-origin"] == "http://localhost:5500"
+
+
+def test_account_profile_password_sessions_totp_and_delete():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    test_session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    def override_get_db():
+        db = test_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            assert client.post("/auth/register", json={
+                "name": "Conta Segura",
+                "email": "conta@example.com",
+                "password": "senha-atual-123",
+            }).status_code == 201
+            login = client.post("/auth/login", json={
+                "email": "conta@example.com",
+                "password": "senha-atual-123",
+            })
+            assert login.status_code == 200
+            token = login.json()["access_token"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            profile = client.patch("/auth/me", headers=headers, json={
+                "name": "Conta Atualizada",
+                "bio": "Perfil persistente",
+            })
+            assert profile.status_code == 200
+            assert profile.json()["bio"] == "Perfil persistente"
+
+            setup = client.post("/auth/2fa/setup", headers=headers)
+            assert setup.status_code == 200
+            secret = setup.json()["secret"]
+            from App.services.totp_service import generate_code
+            code = generate_code(secret)
+            assert client.post("/auth/2fa/enable", headers=headers, json={"code": code}).status_code == 204
+
+            assert client.post("/auth/login", json={
+                "email": "conta@example.com",
+                "password": "senha-atual-123",
+            }).status_code == 401
+            totp_login = client.post("/auth/login", json={
+                "email": "conta@example.com",
+                "password": "senha-atual-123",
+                "totp_code": generate_code(secret),
+            })
+            assert totp_login.status_code == 200
+
+            assert client.post("/auth/password/change", headers=headers, json={
+                "current_password": "senha-atual-123",
+                "new_password": "nova-senha-123",
+            }).status_code == 204
+            assert client.get("/auth/me", headers=headers).status_code == 401
+
+            relogin = client.post("/auth/login", json={
+                "email": "conta@example.com",
+                "password": "nova-senha-123",
+                "totp_code": generate_code(secret),
+            })
+            assert relogin.status_code == 200
+            new_headers = {"Authorization": f"Bearer {relogin.json()['access_token']}"}
+
+            assert client.request("DELETE", "/auth/account", headers=new_headers, json={
+                "password": "nova-senha-123",
+            }).status_code == 204
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
