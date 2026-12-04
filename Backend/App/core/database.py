@@ -23,7 +23,11 @@ if not DATABASE_URL:
         "(veja .env.example)."
     )
 
-engine = create_engine(DATABASE_URL)
+engine_options: dict = {"pool_pre_ping": True}
+if DATABASE_URL.startswith("sqlite"):
+    engine_options["connect_args"] = {"check_same_thread": False}
+
+engine = create_engine(DATABASE_URL, **engine_options)
 
 # SessionLocal: fabrica/factory de sessoes do SQLAlchemy
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
