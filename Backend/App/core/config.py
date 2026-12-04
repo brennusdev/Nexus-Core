@@ -94,7 +94,12 @@ AI_API_URL = os.getenv("AI_API_URL", "").strip()
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4o-mini").strip()
 FILE_SANDBOX_ROOT = os.getenv("FILE_SANDBOX_ROOT", "").strip()
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+try:
+    SMTP_PORT = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+except ValueError as exc:
+    raise RuntimeError("SMTP_PORT deve ser um inteiro positivo.") from exc
+if SMTP_PORT <= 0:
+    raise RuntimeError("SMTP_PORT deve ser um inteiro positivo.")
 SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
 SMTP_FROM = os.getenv("SMTP_FROM", "").strip()
