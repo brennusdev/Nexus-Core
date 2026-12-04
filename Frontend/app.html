@@ -1365,7 +1365,7 @@
                     // Salvar perfil
                     const saveBtn = document.getElementById("saveProfile");
                     if (saveBtn) {
-                        saveBtn.addEventListener("click", () => {
+                        saveBtn.addEventListener("click", async () => {
                             const nameEl = document.getElementById("profileName");
                             const emailEl = document.getElementById("profileEmail");
                             const bioEl = document.getElementById("profileBio");
@@ -1374,6 +1374,16 @@
                             localStorage.setItem("nexus_user", newName);
                             localStorage.setItem("nexus_email", emailEl.value.trim());
                             localStorage.setItem("nexus_bio", bioEl.value.trim());
+                            try {
+                                await window.NexusApi.updateProfile({
+                                    name: newName,
+                                    bio: bioEl.value.trim(),
+                                    avatar_url: localStorage.getItem("nexus_avatar") || null
+                                });
+                            } catch (error) {
+                                toast(`⚠️ Perfil local salvo, mas não sincronizou: ${error.message}`);
+                                return;
+                            }
 
                             const userNameEl = document.getElementById("userName");
                             if (userNameEl) userNameEl.textContent = newName;
@@ -1386,6 +1396,106 @@
 toast("✅ Perfil salvo com sucesso!");
                         });
                     }
+                },
+
+                "seguranca": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            <div class="settings-section">
+                                <h3 class="settings-section__title">🔑 Alterar senha</h3>
+                                <div class="form-field"><label class="form-field__label" for="currentPassword">Senha atual</label><input class="form-field__input" id="currentPassword" type="password" autocomplete="current-password"></div>
+                                <div class="form-field"><label class="form-field__label" for="newPassword">Nova senha</label><input class="form-field__input" id="newPassword" type="password" autocomplete="new-password"></div>
+                                <button class="btn btn--primary" id="changePasswordBtn">Atualizar senha</button>
+                            </div>
+                            <div class="settings-section">
+                                <h3 class="settings-section__title">🛡️ Autenticação em dois fatores</h3>
+                                <button class="btn" id="setupTotpBtn">Configurar TOTP</button>
+                                <div id="totpSetup" hidden>
+                                    <p>Adicione o segredo abaixo ao seu aplicativo autenticador:</p>
+                                    <code id="totpSecret"></code>
+                                    <div class="form-field"><label class="form-field__label" for="totpCode">Código TOTP</label><input class="form-field__input" id="totpCode" maxlength="6" inputmode="numeric"></div>
+                                    <button class="btn btn--primary" id="enableTotpBtn">Ativar 2FA</button>
+                                </div>
+                            </div>
+                            <div class="settings-section">
+                                <h3 class="settings-section__title">🖥️ Sessões</h3>
+                                <div id="sessionList">Carregando sessões...</div>
+                                <button class="btn" id="revokeSessionsBtn">Revogar todas as sessões</button>
+                            </div>
+                            <div class="settings-section">
+                                <h3 class="settings-section__title">⚠️ Exclusão da conta</h3>
+                                <div class="form-field"><label class="form-field__label" for="deletePassword">Confirme sua senha</label><input class="form-field__input" id="deletePassword" type="password" autocomplete="current-password"></div>
+                                <button class="btn btn--danger" id="deleteAccountBtn">Excluir conta permanentemente</button>
+                            </div>
+                        </div>`;
+
+                    document.getElementById("changePasswordBtn").addEventListener("click", async () => {
+                        try {
+                            await window.NexusApi.changePassword({
+                                current_password: document.getElementById("currentPassword").value,
+                                new_password: document.getElementById("newPassword").value
+                            });
+                            window.NexusApi.clearSession();
+                            toast("🔒 Senha alterada. Faça login novamente.");
+                            setTimeout(() => window.location.replace("index.html"), 800);
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+
+                    document.getElementById("setupTotpBtn").addEventListener("click", async () => {
+                        try {
+                            const setup = await window.NexusApi.setupTotp();
+                            document.getElementById("totpSecret").textContent = setup.secret;
+                            document.getElementById("totpSetup").hidden = false;
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+                    document.getElementById("enableTotpBtn").addEventListener("click", async () => {
+                        try {
+                            await window.NexusApi.enableTotp(document.getElementById("totpCode").value);
+                            toast("🛡️ 2FA ativado.");
+                            document.getElementById("totpSetup").hidden = true;
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+
+                    const loadSessions = async () => {
+                        try {
+                            const sessions = await window.NexusApi.listSessions();
+                            document.getElementById("sessionList").innerHTML = sessions.map((session) =>
+                                `<div class="settings-card"><span>${session.created_at}</span><button class="btn btn--sm" data-session-id="${session.id}">Revogar</button></div>`
+                            ).join("");
+                            document.querySelectorAll("[data-session-id]").forEach((button) => {
+                                button.addEventListener("click", async () => {
+                                    await window.NexusApi.revokeSession(button.dataset.sessionId);
+                                    loadSessions();
+                                });
+                            });
+                        } catch (error) {
+                            document.getElementById("sessionList").textContent = error.message;
+                        }
+                    };
+                    loadSessions();
+                    document.getElementById("revokeSessionsBtn").addEventListener("click", async () => {
+                        await window.NexusApi.revokeAllSessions();
+                        window.NexusApi.clearSession();
+                        toast("Todas as sessões foram revogadas.");
+                        setTimeout(() => window.location.replace("index.html"), 800);
+                    });
+                    document.getElementById("deleteAccountBtn").addEventListener("click", async () => {
+                        if (!window.confirm("Esta ação excluirá permanentemente sua conta e dados.")) return;
+                        try {
+                            await window.NexusApi.deleteAccount(document.getElementById("deletePassword").value);
+                            window.NexusApi.clearSession();
+                            window.location.replace("index.html");
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
                 },
 
                 "life-os": function () {
