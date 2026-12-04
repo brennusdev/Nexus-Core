@@ -161,6 +161,72 @@
         return request("/integrations/music", { method: "DELETE" });
     }
 
+    async function analyticsSummary() {
+        return request("/analytics/summary");
+    }
+
+    async function databaseQuery(sql) {
+        return request("/database/query", {
+            method: "POST",
+            body: JSON.stringify({ sql })
+        });
+    }
+
+    async function listFiles(path) {
+        return request(`/files?path=${encodeURIComponent(path || "")}`);
+    }
+
+    async function readFile(path) {
+        return request("/files/read", {
+            method: "POST",
+            body: JSON.stringify({ path })
+        });
+    }
+
+    async function writeFile(path, content) {
+        return request("/files/write", {
+            method: "PUT",
+            body: JSON.stringify({ path, content })
+        });
+    }
+
+    async function deleteFile(path) {
+        return request("/files", {
+            method: "DELETE",
+            body: JSON.stringify({ path })
+        });
+    }
+
+    async function backupExport() {
+        return request("/backup/export");
+    }
+
+    async function backupRestore(payload) {
+        return request("/backup/restore", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async function notificationsList() {
+        return request("/notifications");
+    }
+
+    async function createNotification(payload) {
+        return request("/notifications", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async function githubConfig() {
+        return request("/integrations/github/config");
+    }
+
+    async function redisHealth() {
+        return request("/integrations/redis/health");
+    }
+
     async function resourceList(resource) {
         return request(`/${resource}`);
     }
@@ -331,6 +397,18 @@
         musicConfig,
         musicAuthorize,
         disconnectMusic,
+        analyticsSummary,
+        databaseQuery,
+        listFiles,
+        readFile,
+        writeFile,
+        deleteFile,
+        backupExport,
+        backupRestore,
+        notificationsList,
+        createNotification,
+        githubConfig,
+        redisHealth,
         getToken,
         login,
         register,
