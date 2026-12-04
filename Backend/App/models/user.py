@@ -7,7 +7,7 @@
 # ====================================================================
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 
 # CORRECAO: "app.core.database" -> "App.core.database"
 # MOTIVO: Case-sensitive! "App" com A maiusculo, nao "app" com minusculo.
@@ -25,6 +25,11 @@ class User(Base):
     name = Column(String(100), nullable=False)
     email = Column(String(255), unique=True, nullable=False)
     password = Column(String(255), nullable=False)
+    email_verified = Column(Boolean, nullable=False, default=False)
+    avatar_url = Column(String(500), nullable=True)
+    bio = Column(Text, nullable=True)
+    totp_secret = Column(String(64), nullable=True)
+    totp_enabled = Column(Boolean, nullable=False, default=False)
     created_at = Column(
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
