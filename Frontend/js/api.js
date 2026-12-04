@@ -227,6 +227,22 @@
         });
     }
 
+    async function confirmPasswordReset(token, newPassword) {
+        return request("/auth/password/reset/confirm", {
+            method: "POST",
+            auth: false,
+            body: JSON.stringify({ token, new_password: newPassword })
+        });
+    }
+
+    async function confirmEmail(token) {
+        return request("/auth/email/confirm", {
+            method: "POST",
+            auth: false,
+            body: JSON.stringify({ token })
+        });
+    }
+
     async function githubConfig() {
         return request("/integrations/github/config");
     }
