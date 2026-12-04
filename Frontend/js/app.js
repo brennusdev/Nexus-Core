@@ -155,6 +155,28 @@
         });
     }
 
+    const actionParams = new URLSearchParams(window.location.search);
+    const emailConfirmation = actionParams.get("email_confirmation");
+    if (emailConfirmation) {
+        window.NexusApi.confirmEmail(emailConfirmation)
+            .then(() => window.alert("E-mail confirmado com sucesso."))
+            .catch((error) => window.alert(`Não foi possível confirmar o e-mail: ${error.message}`));
+    }
+    const passwordReset = actionParams.get("password_reset");
+    if (passwordReset) {
+        const newPassword = window.prompt("Digite sua nova senha:");
+        if (newPassword) {
+            const confirmation = window.prompt("Confirme a nova senha:");
+            if (confirmation === newPassword) {
+                window.NexusApi.confirmPasswordReset(passwordReset, newPassword)
+                    .then(() => window.alert("Senha redefinida com sucesso. Faça login novamente."))
+                    .catch((error) => window.alert(`Não foi possível redefinir a senha: ${error.message}`));
+            } else {
+                window.alert("As senhas não coincidem.");
+            }
+        }
+    }
+
 /* --- Tema (4 fundos: claro, escuro, clássico, cyberpunk) --- */
     const themeToggle = document.getElementById("themeToggle");
 
