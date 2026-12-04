@@ -29,6 +29,7 @@ class UserLogin(BaseModel):
     """Payload de POST /auth/login."""
     email: EmailStr
     password: str = Field(min_length=1)
+    totp_code: str | None = Field(default=None, min_length=6, max_length=6)
 
     @field_validator("password")
     @classmethod
@@ -36,6 +37,52 @@ class UserLogin(BaseModel):
         if len(value.encode("utf-8")) > 72:
             raise ValueError("A senha deve ter no maximo 72 bytes em UTF-8.")
         return value
+
+
+class UserProfileUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=3, max_length=100)
+    avatar_url: str | None = Field(default=None, max_length=500)
+    bio: str | None = Field(default=None, max_length=2000)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=6, max_length=255)
+
+    @field_validator("new_password")
+    @classmethod
+    def password_fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("A senha deve ter no maximo 72 bytes em UTF-8.")
+        return value
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=32)
+    new_password: str = Field(min_length=6, max_length=255)
+
+    @field_validator("new_password")
+    @classmethod
+    def password_fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("A senha deve ter no maximo 72 bytes em UTF-8.")
+        return value
+
+
+class EmailConfirmation(BaseModel):
+    token: str = Field(min_length=32)
+
+
+class AccountDelete(BaseModel):
+    password: str = Field(min_length=1)
+
+
+class TotpEnable(BaseModel):
+    code: str = Field(min_length=6, max_length=6)
 
 
 # ---------- Saida (responses) ----------
@@ -47,6 +94,10 @@ class UserOut(BaseModel):
     id: int
     name: str
     email: EmailStr
+    email_verified: bool
+    avatar_url: str | None = None
+    bio: str | None = None
+    totp_enabled: bool
     created_at: datetime
 
 
