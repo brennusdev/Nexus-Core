@@ -96,6 +96,71 @@
         return user;
     }
 
+    async function updateProfile(payload) {
+        const user = await request("/auth/me", {
+            method: "PATCH",
+            body: JSON.stringify(payload)
+        });
+        setUser(user);
+        return user;
+    }
+
+    async function changePassword(payload) {
+        return request("/auth/password/change", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async function listSessions() {
+        return request("/auth/sessions");
+    }
+
+    async function revokeSession(sessionId) {
+        return request(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    }
+
+    async function revokeAllSessions() {
+        return request("/auth/sessions/revoke-all", { method: "POST" });
+    }
+
+    async function setupTotp() {
+        return request("/auth/2fa/setup", { method: "POST" });
+    }
+
+    async function enableTotp(code) {
+        return request("/auth/2fa/enable", {
+            method: "POST",
+            body: JSON.stringify({ code })
+        });
+    }
+
+    async function disableTotp(code) {
+        return request("/auth/2fa/disable", {
+            method: "POST",
+            body: JSON.stringify({ code })
+        });
+    }
+
+    async function deleteAccount(password) {
+        return request("/auth/account", {
+            method: "DELETE",
+            body: JSON.stringify({ password })
+        });
+    }
+
+    async function musicConfig() {
+        return request("/integrations/music/config");
+    }
+
+    async function musicAuthorize() {
+        return request("/integrations/music/authorize");
+    }
+
+    async function disconnectMusic() {
+        return request("/integrations/music", { method: "DELETE" });
+    }
+
     async function resourceList(resource) {
         return request(`/${resource}`);
     }
@@ -254,6 +319,18 @@
         ApiError,
         clearSession,
         currentUser,
+        updateProfile,
+        changePassword,
+        listSessions,
+        revokeSession,
+        revokeAllSessions,
+        setupTotp,
+        enableTotp,
+        disableTotp,
+        deleteAccount,
+        musicConfig,
+        musicAuthorize,
+        disconnectMusic,
         getToken,
         login,
         register,
