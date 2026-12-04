@@ -151,17 +151,21 @@ def list_audit(db: Session = Depends(get_db), user: User = Depends(get_current_u
 
 
 @router.post("/database/query")
-def database_query(payload: SQLQuery, db: Session = Depends(get_db), user: User = Depends(get_current_user), request: Request = None) -> dict:
+def database_query(payload: SQLQuery, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
     sql = payload.sql.strip()
-    forbidden = ("insert ", "update ", "delete ", "drop ", "alter ", "create ", "truncate ", "grant ", "revoke ")
-    if not sql.lower().startswith("select ") and not sql.lower().startswith("with "):
+    normalized = " ".join(sql.lower().split())
+    forbidden = (
+        "insert ", "update ", "delete ", "drop ", "alter ", "create ",
+        "truncate ", "grant ", "revoke ", "select into ",
+    )
+    if not normalized.startswith("select ") and not normalized.startswith("with "):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Somente consultas SELECT/WITH sao permitidas.")
-    if any(sql.lower().startswith(word) or f" {word}" in f" {sql.lower()}" for word in forbidden):
+    if any(word in f" {normalized} " for word in forbidden):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A consulta contem operacoes nao permitidas.")
     try:
         with engine.connect() as connection:
             result = connection.execute(text(sql))
-            rows = [dict(row._mapping) for row in result.limit(100)]
+            rows = [dict(row._mapping) for row in result.fetchmany(100)]
             audit(db, user, request, "database.query", "database", sql[:500])
             return {"columns": list(rows[0].keys()) if rows else [], "rows": rows}
     except HTTPException:
