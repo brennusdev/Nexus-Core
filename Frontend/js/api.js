@@ -432,6 +432,8 @@
         notificationsList,
         createNotification,
         requestPasswordReset,
+        confirmPasswordReset,
+        confirmEmail,
         githubConfig,
         redisHealth,
         getToken,
