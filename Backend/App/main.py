@@ -18,9 +18,13 @@ import App.models.goal  # noqa: F401
 import App.models.note  # noqa: F401
 import App.models.project  # noqa: F401
 import App.models.legacy_import  # noqa: F401
+import App.models.session  # noqa: F401
+import App.models.advanced  # noqa: F401
 from App.api.auth import router as auth_router
 from App.api.crud import create_crud_router
 from App.api.migration import router as migration_router
+from App.api.integrations import router as integrations_router
+from App.api.advanced import router as advanced_router
 from App.models.task import Task
 from App.models.goal import Goal
 from App.models.note import Note
@@ -94,6 +98,8 @@ async def request_logging_middleware(request: Request, call_next):
 # ============================================================
 app.include_router(auth_router)
 app.include_router(migration_router)
+app.include_router(integrations_router)
+app.include_router(advanced_router)
 app.include_router(create_crud_router(Task, TaskCreate, TaskUpdate, TaskOut, "/tasks", "Tasks"))
 app.include_router(create_crud_router(Goal, GoalCreate, GoalUpdate, GoalOut, "/goals", "Goals"))
 app.include_router(create_crud_router(Note, NoteCreate, NoteUpdate, NoteOut, "/notes", "Notes"))
