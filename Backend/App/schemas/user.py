@@ -76,6 +76,9 @@ class PasswordResetConfirm(BaseModel):
 class EmailConfirmation(BaseModel):
     token: str = Field(min_length=32)
 
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(min_length=32)
+
 
 class AccountDelete(BaseModel):
     password: str = Field(min_length=1)
@@ -102,7 +105,8 @@ class UserOut(BaseModel):
 
 
 class Token(BaseModel):
-    """Resposta de POST /auth/login (JWT de acesso)."""
+    """Resposta de login e renovacao de tokens."""
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
     user: UserOut
