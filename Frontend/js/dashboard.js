@@ -15,7 +15,7 @@
     "use strict";
 
     (function bootTheme() {
-        let theme = localStorage.getItem("nexus_theme") || "light";
+        let theme = window.NexusApi.localDataGet("nexus_theme") || "light";
         if (theme === "minimalista") theme = "light";
         if (!["light", "dark", "classico", "cyberpunk"].includes(theme)) theme = "light";
         document.documentElement.setAttribute("data-theme", theme);
@@ -66,7 +66,7 @@
     const ASSISTANT_STORAGE_KEY = "nexus_assistant_messages";
     const ASSISTANT_OPEN_KEY = "nexus_assistant_open";
 
-    let assistantConversation = JSON.parse(localStorage.getItem(ASSISTANT_STORAGE_KEY) || "[]");
+    let assistantConversation = JSON.parse(window.NexusApi.localDataGet(ASSISTANT_STORAGE_KEY) || "[]");
     if (!assistantConversation.length) {
         assistantConversation = [
             { role: "bot", text: "Olá! Eu sou o Assistente Nexus. Posso te ajudar com foco, organização e sugestões de navegação." }
@@ -90,7 +90,7 @@
     }
 
     function saveAssistantConversation() {
-        localStorage.setItem(ASSISTANT_STORAGE_KEY, JSON.stringify(assistantConversation));
+        window.NexusApi.localDataSet(ASSISTANT_STORAGE_KEY, JSON.stringify(assistantConversation));
     }
 
     function openAssistantPanel() {
@@ -99,7 +99,7 @@
         assistantPanel.setAttribute("aria-hidden", "false");
         document.body.classList.add("assistant-open");
         if (assistantToggle) assistantToggle.classList.add("is-active");
-        localStorage.setItem(ASSISTANT_OPEN_KEY, "1");
+        window.NexusApi.localDataSet(ASSISTANT_OPEN_KEY, "1");
         if (assistantInput) assistantInput.focus();
     }
 
@@ -109,7 +109,7 @@
         assistantPanel.setAttribute("aria-hidden", "true");
         document.body.classList.remove("assistant-open");
         if (assistantToggle) assistantToggle.classList.remove("is-active");
-        localStorage.setItem(ASSISTANT_OPEN_KEY, "0");
+        window.NexusApi.localDataSet(ASSISTANT_OPEN_KEY, "0");
     }
 
     function answerAssistant(prompt) {
@@ -118,8 +118,8 @@
         // Lê dados reais do localStorage para contextualizar a resposta
         let todos = [];
         let metas = [];
-        try { todos = JSON.parse(localStorage.getItem("nexus_todos") || "[]"); } catch (e) { /* ignore */ }
-        try { metas = JSON.parse(localStorage.getItem("nexus_metas") || "[]"); } catch (e) { /* ignore */ }
+        try { todos = JSON.parse(window.NexusApi.localDataGet("nexus_todos") || "[]"); } catch (e) { /* ignore */ }
+        try { metas = JSON.parse(window.NexusApi.localDataGet("nexus_metas") || "[]"); } catch (e) { /* ignore */ }
 
         const doneTodos = todos.filter((t) => t.done).length;
         const pendingTodos = todos.filter((t) => !t.done).length;
@@ -225,7 +225,7 @@
     });
 
     renderAssistantMessages();
-    if (localStorage.getItem(ASSISTANT_OPEN_KEY) === "1") {
+    if (window.NexusApi.localDataGet(ASSISTANT_OPEN_KEY) === "1") {
         openAssistantPanel();
     }
 
@@ -247,7 +247,7 @@
 
     // Aplica o tema salvo no carregamento
     function initTheme() {
-        const saved = normalizeTheme(localStorage.getItem("nexus_theme") || "light");
+        const saved = normalizeTheme(window.NexusApi.localDataGet("nexus_theme") || "light");
         applyTheme(saved, false);
     }
 
@@ -255,7 +255,7 @@
         theme = normalizeTheme(theme);
         if (persist !== false) persist = true;
         document.documentElement.setAttribute("data-theme", theme);
-        if (persist) localStorage.setItem("nexus_theme", theme);
+        if (persist) window.NexusApi.localDataSet("nexus_theme", theme);
 
         // Marca o tema ativo no menu
         themeOptions.forEach((opt) => {
@@ -339,7 +339,7 @@
     const calTasks = document.getElementById("calTasks");
 
     let calDate = new Date();
-    let storedTasks = JSON.parse(localStorage.getItem("nexus_cal_tasks") || "[]");
+    let storedTasks = JSON.parse(window.NexusApi.localDataGet("nexus_cal_tasks") || "[]");
 
     function renderCalendar() {
         if (!calMonthLabel || !calGrid) return;
@@ -378,7 +378,7 @@
         if (!text) return;
         const key = `${calDate.getFullYear()}-${calDate.getMonth()}`;
         storedTasks.push({ key, day: calDate.getDate(), text });
-        localStorage.setItem("nexus_cal_tasks", JSON.stringify(storedTasks));
+        window.NexusApi.localDataSet("nexus_cal_tasks", JSON.stringify(storedTasks));
         calTaskInput.value = "";
         renderTasks();
     }
@@ -409,9 +409,9 @@ function updateFinance() {
         const saldo = receitas - despesas + invest;
         finBal.textContent = formatBRL(saldo);
         // Salvar valores no localStorage
-        localStorage.setItem("nexus_fin_in", finIn ? finIn.value : "");
-        localStorage.setItem("nexus_fin_out", finOut ? finOut.value : "");
-        localStorage.setItem("nexus_fin_inv", finInv ? finInv.value : "");
+        window.NexusApi.localDataSet("nexus_fin_in", finIn ? finIn.value : "");
+        window.NexusApi.localDataSet("nexus_fin_out", finOut ? finOut.value : "");
+        window.NexusApi.localDataSet("nexus_fin_inv", finInv ? finInv.value : "");
         updateFinanceDonut(receitas, despesas, invest);
     }
 
@@ -445,9 +445,9 @@ function updateFinance() {
     }
 
     // Carregar valores salvos
-    if (finIn && localStorage.getItem("nexus_fin_in")) finIn.value = localStorage.getItem("nexus_fin_in");
-    if (finOut && localStorage.getItem("nexus_fin_out")) finOut.value = localStorage.getItem("nexus_fin_out");
-    if (finInv && localStorage.getItem("nexus_fin_inv")) finInv.value = localStorage.getItem("nexus_fin_inv");
+    if (finIn && window.NexusApi.localDataGet("nexus_fin_in")) finIn.value = window.NexusApi.localDataGet("nexus_fin_in");
+    if (finOut && window.NexusApi.localDataGet("nexus_fin_out")) finOut.value = window.NexusApi.localDataGet("nexus_fin_out");
+    if (finInv && window.NexusApi.localDataGet("nexus_fin_inv")) finInv.value = window.NexusApi.localDataGet("nexus_fin_inv");
 
     if (finIn) finIn.addEventListener("input", updateFinance);
     if (finOut) finOut.addEventListener("input", updateFinance);
@@ -661,8 +661,8 @@ data.forEach((v, i) => {
     /* ============================================================
        7. MÚSICA — refletir serviço configurado
        ============================================================ */
-    const musicService = localStorage.getItem("nexus_music_service");
-    const musicName = localStorage.getItem("nexus_music_name");
+    const musicService = window.NexusApi.localDataGet("nexus_music_service");
+    const musicName = window.NexusApi.localDataGet("nexus_music_name");
 
     const musicGrid = document.getElementById("musicGrid");
     const mpTitle = document.getElementById("mpTitle");
@@ -682,8 +682,8 @@ data.forEach((v, i) => {
     if (musicGrid) {
         musicGrid.querySelectorAll(".music-item").forEach((btn) => {
             btn.addEventListener("click", () => {
-                localStorage.setItem("nexus_music_service", btn.dataset.service);
-                localStorage.setItem("nexus_music_name", MUSIC_LABELS[btn.dataset.service] || btn.dataset.service);
+                window.NexusApi.localDataSet("nexus_music_service", btn.dataset.service);
+                window.NexusApi.localDataSet("nexus_music_name", MUSIC_LABELS[btn.dataset.service] || btn.dataset.service);
                 if (mpTitle) mpTitle.textContent = `Conectado ao ${MUSIC_LABELS[btn.dataset.service]}`;
                 if (mpArtist) mpArtist.textContent = "Clique em ▶ para tocar";
                 if (mpPlayBtn) mpPlayBtn.disabled = false;
@@ -699,7 +699,7 @@ data.forEach((v, i) => {
 
     if (mpPlayBtn) {
         mpPlayBtn.addEventListener("click", () => {
-            const service = localStorage.getItem("nexus_music_service") || "spotify";
+            const service = window.NexusApi.localDataGet("nexus_music_service") || "spotify";
             window.open(MUSIC_URLS[service] || MUSIC_URLS.spotify, "_blank");
         });
     }
@@ -716,7 +716,7 @@ data.forEach((v, i) => {
 
     const TODO_STORAGE_KEY = "nexus_todos";
     let todoFilter = "pending";
-    let todos = JSON.parse(localStorage.getItem(TODO_STORAGE_KEY) || "[]");
+    let todos = JSON.parse(window.NexusApi.localDataGet(TODO_STORAGE_KEY) || "[]");
     let todosApiEnabled = false;
     const defaultTodos = [
         { id: Date.now(), text: "Revisar projeto Nexus", done: false, createdAt: Date.now() },
@@ -726,7 +726,7 @@ data.forEach((v, i) => {
     if (!todos.length) todos = defaultTodos;
 
     function saveTodos() {
-        localStorage.setItem(TODO_STORAGE_KEY, JSON.stringify(todos));
+        window.NexusApi.localDataSet(TODO_STORAGE_KEY, JSON.stringify(todos));
     }
 
     function mapApiTask(task) {
@@ -736,7 +736,7 @@ data.forEach((v, i) => {
     async function loadTodosFromApi() {
         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
         try {
-            const legacy = localStorage.getItem(TODO_STORAGE_KEY);
+            const legacy = window.NexusApi.localDataGet(TODO_STORAGE_KEY);
             if (legacy && !await window.NexusApi.migrateLegacy(
                 "tasks",
                 TODO_STORAGE_KEY,
@@ -924,7 +924,7 @@ data.forEach((v, i) => {
 
     // Carrega metas salvas ou inicializa com dados de exemplo
     function loadMetas() {
-        const raw = localStorage.getItem(META_STORAGE_KEY);
+        const raw = window.NexusApi.localDataGet(META_STORAGE_KEY);
         if (raw) {
             try { return JSON.parse(raw); } catch (e) { /* ignore */ }
         }
@@ -939,7 +939,7 @@ data.forEach((v, i) => {
     let metasApiEnabled = false;
 
     function saveMetas() {
-        localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metas));
+        window.NexusApi.localDataSet(META_STORAGE_KEY, JSON.stringify(metas));
     }
 
     function encodeMetaDescription(meta) {
@@ -966,7 +966,7 @@ data.forEach((v, i) => {
     async function loadMetasFromApi() {
         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
         try {
-            const legacy = localStorage.getItem(META_STORAGE_KEY);
+            const legacy = window.NexusApi.localDataGet(META_STORAGE_KEY);
             if (legacy && !await window.NexusApi.migrateLegacy(
                 "goals",
                 META_STORAGE_KEY,
