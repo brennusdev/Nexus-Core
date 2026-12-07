@@ -41,6 +41,14 @@ except ValueError as exc:
 if ACCESS_TOKEN_EXPIRE_MINUTES <= 0:
     raise RuntimeError("ACCESS_TOKEN_EXPIRE_MINUTES deve ser um inteiro positivo.")
 
+try:
+    REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))
+except ValueError as exc:
+    raise RuntimeError("REFRESH_TOKEN_EXPIRE_DAYS deve ser um inteiro positivo.") from exc
+
+if REFRESH_TOKEN_EXPIRE_DAYS <= 0:
+    raise RuntimeError("REFRESH_TOKEN_EXPIRE_DAYS deve ser um inteiro positivo.")
+
 # Origens CORS permitidas (separadas por virgula). Ex:
 #   CORS_ORIGINS=http://localhost:5500,http://127.0.0.1:5500
 _configured_origins = os.getenv("CORS_ORIGINS", "").strip()
@@ -82,6 +90,9 @@ if ENVIRONMENT == "production" and any(
 
 
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
+if ENVIRONMENT == "production" and not REDIS_URL:
+    raise RuntimeError("REDIS_URL deve ser configurada em producao.")
+
 GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "").strip()
 GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "").strip()
 GITHUB_REDIRECT_URI = os.getenv("GITHUB_REDIRECT_URI", "").strip()
