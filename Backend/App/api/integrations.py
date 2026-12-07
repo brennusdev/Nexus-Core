@@ -16,6 +16,7 @@ from App.models.advanced import IntegrationConnection, Notification
 from App.models.user import User
 from App.services import auth_service
 from App.services.integration_token_service import decrypt_token, encrypt_token
+from App.services.redis_service import is_redis_available
 
 
 router = APIRouter(tags=["Integrations"])
@@ -284,12 +285,8 @@ def disconnect_music(db: Session = Depends(get_db), user: User = Depends(get_cur
 def redis_health() -> dict:
     if not config.REDIS_URL:
         return {"status": "not_configured", "configured": False}
-    try:
-        import redis
-        client = redis.Redis.from_url(config.REDIS_URL, socket_connect_timeout=2)
-        return {"status": "up" if client.ping() else "down", "configured": True}
-    except Exception:
-        return {"status": "down", "configured": True}
+    status_value = "up" if is_redis_available(config.REDIS_URL) else "down"
+    return {"status": status_value, "configured": True}
 
 
 @router.post("/ai/chat")
