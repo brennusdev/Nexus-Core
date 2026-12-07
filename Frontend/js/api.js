@@ -13,29 +13,159 @@
     const apiBase = (window.NEXUS_API_URL || "").replace(/\/+$/, "");
     let syncStatusElement = null;
     const LEGACY_RESOURCES = new Set(["tasks", "goals", "notes", "projects"]);
+    const LEGACY_STORAGE_EXCLUSIONS = new Set([
+        "nexus_token",
+        "nexus_refresh_token",
+        "nexus_user",
+        "nexus_user_id"
+    ]);
+
+    function getAccountStorageKey(key, userId) {
+        const activeUserId = getToken()
+            ? localStorage.getItem("nexus_user_id") || sessionStorage.getItem("nexus_user_id")
+            : null;
+        const accountId = userId !== undefined && userId !== null ? userId : activeUserId || "guest";
+        return `nexus_account:${encodeURIComponent(String(accountId))}:${key}`;
+    }
+
+    function localDataGet(key) {
+        return localStorage.getItem(getAccountStorageKey(key));
+    }
+
+    function localDataSet(key, value) {
+        localStorage.setItem(getAccountStorageKey(key), String(value));
+    }
+
+    function localDataRemove(key) {
+        localStorage.removeItem(getAccountStorageKey(key));
+    }
+
+    function migrateLegacyLocalStorage(user) {
+        if (!user || user.id === undefined || user.id === null) return;
+        const userKey = encodeURIComponent(String(user.id));
+        const migrationKey = `nexus_legacy_migration:${userKey}`;
+        if (localStorage.getItem(migrationKey)) return;
+
+        const legacyKeys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+            .filter((key) =>
+                key &&
+                key.startsWith("nexus_") &&
+                !LEGACY_STORAGE_EXCLUSIONS.has(key) &&
+                !key.startsWith("nexus_account:") &&
+                !key.startsWith("nexus_legacy_migration:")
+            );
+        if (!legacyKeys.length) {
+            return;
+        }
+
+        const approved = window.confirm(
+            `Encontramos ${legacyKeys.length} item(ns) locais deste navegador sem vínculo confiável com uma conta. ` +
+            `Deseja movê-los para a conta ${user.email || user.name || userKey}? ` +
+            "Isso não envia dados ao servidor; cada sincronização continuará pedindo confirmação. " +
+            "Se recusar, os dados antigos ficam preservados sem associação."
+        );
+        if (!approved) return;
+
+        const copied = [];
+        try {
+            legacyKeys.forEach((key) => {
+                const identityScopedKey = key.match(/^(nexus_(?:migration_complete|migration_batch|backup):)[^:]+:(.+)$/);
+                let storageKey = identityScopedKey
+                    ? `${identityScopedKey[1]}${userKey}:${identityScopedKey[2]}`
+                    : key;
+                if (storageKey.startsWith("nexus_project_generator_v1:")) {
+                    storageKey = `nexus_project_generator_v1:${userKey}`;
+                }
+                const scopedKey = getAccountStorageKey(storageKey, user.id);
+                if (localStorage.getItem(scopedKey) !== null) return;
+                localStorage.setItem(scopedKey, localStorage.getItem(key));
+                copied.push({ key, scopedKey });
+            });
+            localStorage.setItem(migrationKey, "imported");
+        } catch (error) {
+            copied.forEach(({ scopedKey }) => localStorage.removeItem(scopedKey));
+            console.error("Não foi possível isolar os dados locais antigos.", error);
+            window.alert(
+                "O login foi concluído, mas os dados locais antigos não puderam ser movidos. " +
+                "Eles foram mantidos sem associação; libere espaço no navegador e tente novamente."
+            );
+            return;
+        }
+
+        copied.forEach(({ key }) => localStorage.removeItem(key));
+    }
 
     function getToken() {
         return localStorage.getItem("nexus_token") || sessionStorage.getItem("nexus_token");
     }
 
-    function clearSession() {
-        localStorage.removeItem("nexus_token");
-        localStorage.removeItem("nexus_user");
-        sessionStorage.removeItem("nexus_token");
-        sessionStorage.removeItem("nexus_user");
+    function getRefreshToken() {
+        return localStorage.getItem("nexus_refresh_token") || sessionStorage.getItem("nexus_refresh_token");
     }
 
-    function setUser(user) {
+    function clearSession() {
+        localStorage.removeItem("nexus_token");
+        localStorage.removeItem("nexus_refresh_token");
+        localStorage.removeItem("nexus_user");
+        localStorage.removeItem("nexus_user_id");
+        sessionStorage.removeItem("nexus_token");
+        sessionStorage.removeItem("nexus_refresh_token");
+        sessionStorage.removeItem("nexus_user");
+        sessionStorage.removeItem("nexus_user_id");
+    }
+
+    function setUser(user, importLegacy = false) {
+        if (importLegacy) migrateLegacyLocalStorage(user);
         localStorage.setItem("nexus_user", user.name);
+        localStorage.setItem("nexus_user_id", String(user.id));
         window.dispatchEvent(new CustomEvent("nexus:authenticated", { detail: user }));
     }
 
-    function saveSession(data, remember) {
+    function saveSession(data, remember, importLegacy = false) {
         clearSession();
         const storage = remember ? localStorage : sessionStorage;
         storage.setItem("nexus_token", data.access_token);
+        storage.setItem("nexus_refresh_token", data.refresh_token);
         storage.setItem("nexus_user", data.user.name);
-        setUser(data.user);
+        setUser(data.user, importLegacy);
+    }
+
+    let refreshInFlight = null;
+
+    function refreshSession() {
+        if (!refreshInFlight) {
+            refreshInFlight = (async () => {
+                const refreshToken = getRefreshToken();
+                if (!refreshToken) {
+                    throw new ApiError("Sessão expirada. Entre novamente.", 401);
+                }
+                const response = await fetch(`${apiBase}/auth/refresh`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ refresh_token: refreshToken })
+                });
+                const raw = await response.text();
+                const data = raw ? (() => { try { return JSON.parse(raw); } catch (error) { return null; } })() : null;
+                if (!response.ok) {
+                    const detail = data && data.detail;
+                    const message = typeof detail === "string"
+                        ? detail
+                        : "Não foi possível renovar a sessão.";
+                    if (response.status === 401) clearSession();
+                    throw new ApiError(message, response.status, detail);
+                }
+
+                const remember = Boolean(
+                    localStorage.getItem("nexus_token") ||
+                    localStorage.getItem("nexus_refresh_token")
+                );
+                saveSession(data, remember);
+                return data.access_token;
+            })().finally(() => {
+                refreshInFlight = null;
+            });
+        }
+        return refreshInFlight;
     }
 
     async function request(path, options) {
@@ -49,15 +179,26 @@
             headers.set("Content-Type", "application/json");
         }
 
-        const token = getToken();
-        if (token && auth !== false) {
-            headers.set("Authorization", `Bearer ${token}`);
-        }
+        const send = (token) => {
+            const requestHeaders = new Headers(headers);
+            if (token && auth !== false) {
+                requestHeaders.set("Authorization", `Bearer ${token}`);
+            } else {
+                requestHeaders.delete("Authorization");
+            }
+            return fetch(`${apiBase}${path}`, { ...fetchOptions, headers: requestHeaders });
+        };
 
-        const response = await fetch(`${apiBase}${path}`, {
-            ...fetchOptions,
-            headers
-        });
+        let response = await send(getToken());
+        if (
+            response.status === 401 &&
+            auth !== false &&
+            path !== "/auth/refresh" &&
+            getRefreshToken()
+        ) {
+            const refreshedToken = await refreshSession();
+            response = await send(refreshedToken);
+        }
         const raw = await response.text();
         const data = raw ? (() => { try { return JSON.parse(raw); } catch (error) { return null; } })() : null;
 
@@ -78,7 +219,7 @@
             auth: false,
             body: JSON.stringify(credentials)
         });
-        saveSession(data, remember);
+        saveSession(data, remember, true);
         return data;
     }
 
@@ -314,12 +455,12 @@
     }
 
     function preserveLocalBackup(storageKey) {
-        const data = localStorage.getItem(storageKey);
+        const data = localDataGet(storageKey);
         if (!data) return;
-        const userKey = encodeURIComponent(localStorage.getItem("nexus_user") || "unknown");
+        const userKey = encodeURIComponent(localStorage.getItem("nexus_user_id") || "unknown");
         const backupKey = `nexus_backup:${userKey}:${storageKey}`;
-        if (!localStorage.getItem(backupKey)) {
-            localStorage.setItem(backupKey, data);
+        if (!localDataGet(backupKey)) {
+            localDataSet(backupKey, data);
         }
     }
 
@@ -340,9 +481,9 @@
 
     async function migrateLegacy(resource, storageKey, records) {
         if (!getToken() || !Array.isArray(records) || records.length === 0) return true;
-        const userKey = encodeURIComponent(localStorage.getItem("nexus_user") || "unknown");
+        const userKey = encodeURIComponent(localStorage.getItem("nexus_user_id") || "unknown");
         const completeKey = `nexus_migration_complete:${userKey}:${storageKey}`;
-        if (localStorage.getItem(completeKey) === "1") return true;
+        if (localDataGet(completeKey) === "1") return true;
 
         const approved = window.confirm(
             `Encontramos ${records.length} registro(s) salvo(s) neste navegador em "${storageKey}". ` +
@@ -358,15 +499,15 @@
         }
 
         const clientIdKey = `nexus_migration_batch:${userKey}:${storageKey}`;
-        let clientId = localStorage.getItem(clientIdKey);
+        let clientId = localDataGet(clientIdKey);
         if (!clientId) {
             clientId = createUuid();
-            localStorage.setItem(clientIdKey, clientId);
+            localDataSet(clientIdKey, clientId);
         }
 
         try {
             const result = await resourceImport(resource, clientId, records);
-            localStorage.setItem(completeKey, "1");
+            localDataSet(completeKey, "1");
             reportSyncStatus(
                 result.imported
                     ? `${result.count} registro(s) importado(s). O backup local foi mantido.`
@@ -408,6 +549,10 @@
     window.NexusApi = {
         ApiError,
         clearSession,
+        localDataGet,
+        localDataSet,
+        localDataRemove,
+        getRefreshToken,
         currentUser,
         updateProfile,
         changePassword,
