@@ -335,6 +335,16 @@ tests/
 
 O objetivo é reduzir regressões e aumentar a confiabilidade da aplicação conforme novas funcionalidades são adicionadas.
 
+Os fluxos de login, dashboard e recuperação visual de senha são cobertos por testes E2E Playwright. A API é isolada com mocks para que esses testes não dependam de credenciais nem de serviços externos.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+O workflow de GitHub Actions executa esses testes em pull requests e pushes.
+
 ---
 
 ## 🐳 Docker
@@ -345,7 +355,7 @@ O projeto utiliza Docker para facilitar a padronização do ambiente de desenvol
 docker compose up --build
 ```
 
-Isso permite executar os principais serviços do projeto utilizando um ambiente reproduzível.
+Isso inicia PostgreSQL e Redis e aplica `alembic upgrade head` antes de iniciar a API. Em desenvolvimento fora do Docker, aplique as migrations com `alembic upgrade head` dentro de `Backend/`. Em producao, configure `REDIS_URL`; a API recusa iniciar sem essa configuracao e o health check retorna indisponibilidade quando Redis configurado nao responde.
 
 ## 🚀 Deploy do frontend na Vercel
 
@@ -358,12 +368,12 @@ A Vercel publica apenas o frontend. Para login e cadastro funcionarem em produç
 1. Crie um Blueprint no Render a partir deste repositório e revise os recursos antes de confirmar. O `render.yaml` cria o PostgreSQL e o serviço FastAPI, conecta a API ao banco, executa as migrações Alembic e define o domínio informado como origem CORS; a chave JWT é gerada pelo Render.
 2. Este Blueprint usa o plano gratuito de PostgreSQL, que é temporário e pode expirar após 30 dias. Não use esse banco para guardar dados permanentes; faça upgrade para um plano persistente antes de produção.
 3. O frontend usa `https://nexus-core-api.onrender.com` como endereço padrão da API em produção, correspondente ao nome do serviço deste Blueprint. Se o Render atribuir outro domínio ou você usar um domínio próprio, atualize `productionApiUrl` em `Frontend/js/config.js` e publique novamente na Vercel. Em desenvolvimento local, o frontend usa `http://localhost:8000`.
-4. Configure `ENVIRONMENT=production` e `CORS_ORIGINS` com as origens HTTPS exatas do frontend no serviço Render. `SECRET_KEY` deve ser uma chave aleatória exclusiva com pelo menos 32 caracteres; o Blueprint gera esse valor. Não copie a chave de exemplo para produção.
+4. Configure `ENVIRONMENT=production`, `REDIS_URL` com a URL de uma instancia Redis e `CORS_ORIGINS` com as origens HTTPS exatas do frontend no serviço Render. `SECRET_KEY` deve ser uma chave aleatória exclusiva com pelo menos 32 caracteres; o Blueprint gera esse valor. Não copie a chave de exemplo para produção.
 5. Verifique `https://<url-do-servico-render>/health`, `/version` e `/docs`. O health deve indicar `healthy` e `database: up`; `/version` deve identificar `Nexus Core API` e `/docs` deve exibir a documentação FastAPI. Se `/version` ou `/docs` retornar 404, confira se o domínio está associado ao serviço deste repositório, com `Backend/` como diretório raiz e a branch correta; o arquivo `render.yaml` não altera a associação de um serviço Render já existente.
 
-O cadastro e o login usam `POST /auth/register` e `POST /auth/login`. O endpoint `GET /auth/me` exige `Authorization: Bearer <token>` e é usado pelo frontend para confirmar a sessão antes de abrir o dashboard, as ferramentas ou a página de música. O token expira conforme `ACCESS_TOKEN_EXPIRE_MINUTES`. Execute os testes de autenticação a partir de `Backend/` com `python -m pytest`.
+O cadastro e o login usam `POST /auth/register` e `POST /auth/login`. O endpoint `GET /auth/me` exige `Authorization: Bearer <token>` e é usado pelo frontend para confirmar a sessão antes de abrir o dashboard, as ferramentas ou a página de música. O access token expira conforme `ACCESS_TOKEN_EXPIRE_MINUTES`; o refresh token tem validade deslizante configurada por `REFRESH_TOKEN_EXPIRE_DAYS`, é rotacionado em `POST /auth/refresh` e seu valor anterior não pode ser reutilizado. A reutilização revoga a sessão; sessões também podem ser revogadas individualmente em `DELETE /auth/sessions/{session_id}`. Execute os testes de autenticação a partir de `Backend/` com `python -m pytest`.
 
-Tarefas, metas, notas e projetos possuem endpoints autenticados em `/tasks`, `/goals`, `/notes` e `/projects`; os registros são isolados por `user_id`. Na primeira sincronização, a interface pede confirmação antes de importar dados locais. Cada conjunto pode importar até 1.000 registros e 2 MiB por chamada; o servidor valida todos e registra a chave de importação na mesma transação para que uma repetição não duplique os dados. O backup local não é apagado. Falhas de sincronização são exibidas na interface e os dados locais são preservados.
+Os dados locais do navegador são armazenados em espaços separados pelo ID estável da conta, em vez do nome de exibição. Ao entrar, se houver dados antigos sem titularidade confiável, a interface pede confirmação antes de movê-los para a conta atual; essa etapa apenas os isola no navegador, não os envia ao servidor. Tarefas, metas, notas e projetos possuem endpoints autenticados em `/tasks`, `/goals`, `/notes` e `/projects`; os registros são isolados por `user_id`. Na primeira sincronização, a interface também pede confirmação antes de importar esses dados. Cada conjunto pode importar até 1.000 registros e 2 MiB por chamada; o servidor valida todos e registra a chave de importação na mesma transação para que uma repetição não duplique os dados. O backup local não é apagado. Falhas de sincronização são exibidas na interface e os dados locais são preservados.
 
 O endereço `localhost` é apenas para desenvolvimento local; ele aponta para o computador de cada visitante quando usado pelo navegador em produção. O plano gratuito do Render pode suspender o serviço após inatividade, causando demora na primeira requisição.
 
