@@ -4,10 +4,11 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
-from App.core.config import ENVIRONMENT
+from App.core.config import ALGORITHM, CORS_ORIGINS, ENVIRONMENT, REDIS_URL
 
 # CORRECAO: Importa os models no startup da aplicacao.
 # MOTIVO: Sem isso o SQLAlchemy nao registra as tabelas (Base.metadata)
@@ -33,7 +34,7 @@ from App.schemas.resources import (
     TaskCreate, TaskUpdate, TaskOut, GoalCreate, GoalUpdate, GoalOut,
     NoteCreate, NoteUpdate, NoteOut, ProjectCreate, ProjectUpdate, ProjectOut,
 )
-from App.core.config import CORS_ORIGINS, ALGORITHM
+from App.services.redis_service import is_redis_available
 
 logger = logging.getLogger("nexus.api")
 logger.setLevel(logging.INFO)
@@ -127,7 +128,7 @@ def version():
 
 
 @app.get("/health")
-def health():
+def health(response: Response):
     # CORRECAO: health check agora testa o banco de verdade.
     from sqlalchemy import text
     from App.core.database import engine
@@ -135,9 +136,17 @@ def health():
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         db = "up"
-    except Exception:
+    except SQLAlchemyError:
         db = "down"
+
+    redis_status = "not_configured"
+    if REDIS_URL:
+        redis_status = "up" if is_redis_available(REDIS_URL) else "down"
+
+    healthy = db == "up" and redis_status != "down"
+    response.status_code = 200 if healthy else 503
     return {
-        "status": "healthy" if db == "up" else "degraded",
-        "database": db
+        "status": "healthy" if healthy else "degraded",
+        "database": db,
+        "redis": redis_status,
     }
