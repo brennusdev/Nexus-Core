@@ -6,6 +6,7 @@
 #         chamadas (padrao em camadas). Facilita testes unitarios.
 # ====================================================================
 from datetime import datetime, timedelta, timezone
+import hashlib
 import secrets
 from typing import Any
 
@@ -62,3 +63,19 @@ def create_action_token(subject: Any, purpose: str, expires_minutes: int = 30) -
         "exp": expire,
     }
     return jwt.encode(payload, config.SECRET_KEY, algorithm=config.ALGORITHM)
+
+
+def create_refresh_token(subject: Any, session_id: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(days=config.REFRESH_TOKEN_EXPIRE_DAYS)
+    payload = {
+        "sub": str(subject),
+        "sid": session_id,
+        "purpose": "refresh",
+        "jti": secrets.token_hex(32),
+        "exp": expire,
+    }
+    return jwt.encode(payload, config.SECRET_KEY, algorithm=config.ALGORITHM)
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
