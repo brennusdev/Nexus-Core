@@ -30,7 +30,7 @@
                 <h2 class="login-card__title">Bem-vindo de volta</h2>
                 <p class="login-card__subtitle">Acesse sua plataforma unificada</p>
             </header>
-            <p class="form-field__error" id="auth-status" role="alert" hidden></p>
+            <p class="form-field__error" id="auth-status" role="status" aria-live="polite" hidden></p>
 
             <!-- Tabs: Entrar | Cadastrar -->
             <div class="auth-tabs" role="tablist">
@@ -159,6 +159,37 @@
                 <button type="submit" class="btn btn--primary btn--block">Criar minha conta</button>
             </form>
 
+            <form class="auth-form" id="password-reset-form" hidden novalidate>
+                <div class="form-field">
+                    <label class="form-field__label" for="reset-password">Nova senha</label>
+                    <input
+                        class="form-field__input"
+                        type="password"
+                        id="reset-password"
+                        name="new_password"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required
+                    />
+                    <span class="form-field__error" id="reset-password-error"></span>
+                </div>
+                <div class="form-field">
+                    <label class="form-field__label" for="reset-password-confirm">Confirmar nova senha</label>
+                    <input
+                        class="form-field__input"
+                        type="password"
+                        id="reset-password-confirm"
+                        name="confirm_password"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required
+                    />
+                    <span class="form-field__error" id="reset-password-confirm-error"></span>
+                </div>
+                <button type="submit" class="btn btn--primary btn--block">Redefinir senha</button>
+                <button type="button" class="auth-form__link auth-form__link--button" id="reset-cancel">Voltar ao login</button>
+            </form>
+
             <div class="loader" id="loader" hidden aria-hidden="true"></div>
         </section>
 
@@ -167,9 +198,9 @@
         </p>
     </main>
 
-    <script src="js/config.js?v=20261204" defer></script>
-    <script src="js/api.js?v=20261204" defer></script>
-    <script src="js/app.js?v=20261204" defer></script>
+    <script src="js/config.js?v=20261207" defer></script>
+    <script src="js/api.js?v=20261207" defer></script>
+    <script src="js/app.js?v=20261207" defer></script>
     <script>
         const authError = new URLSearchParams(window.location.search).get("auth_error");
         const authStatus = document.getElementById("auth-status");
