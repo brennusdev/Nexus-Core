@@ -32,7 +32,7 @@
     const saveBtn = document.getElementById("saveMusicConfig");
 
     // Serviço salvo anteriormente
-    let selected = localStorage.getItem("nexus_music_service") || "spotify";
+    let selected = window.NexusApi.localDataGet("nexus_music_service") || "spotify";
 
     if (new URLSearchParams(window.location.search).get("spotify_connected") === "1") {
         alert("Conta do Spotify vinculada com sucesso.");
@@ -57,8 +57,8 @@
 
     if (saveBtn) {
         saveBtn.addEventListener("click", async () => {
-            localStorage.setItem("nexus_music_service", selected);
-            localStorage.setItem("nexus_music_name", serviceNames[selected]);
+            window.NexusApi.localDataSet("nexus_music_service", selected);
+            window.NexusApi.localDataSet("nexus_music_name", serviceNames[selected]);
 
             if (selected === "spotify" && window.NexusApi) {
                 try {
@@ -77,7 +77,7 @@
             }
 
             // Atualiza o player do dashboard (se existir)
-            const mpTitle = localStorage.getItem("nexus_music_name");
+            const mpTitle = window.NexusApi.localDataGet("nexus_music_name");
             alert(`Serviço definido: ${mpTitle || serviceNames[selected]} ✓`);
             window.location.href = "dashboard.html";
         });
