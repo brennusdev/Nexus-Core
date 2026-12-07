@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from App.core.database import Base, get_db
 from App.main import app
+from App.models.session import AuthSession
 from App.models.user import User
 from App.services.auth_service import verify_password
 
@@ -64,9 +65,18 @@ def test_authentication_flow_and_protected_current_user():
             login = client.post(
                 "/auth/login",
                 json={"email": "pessoa@example.com", "password": "senha-segura-123"},
+                headers={"User-Agent": "Nexus Test Chrome/1.0"},
             )
             assert login.status_code == 200
-            token = login.json()["access_token"]
+            token_response = login.json()
+            token = token_response["access_token"]
+            refresh_token = token_response["refresh_token"]
+            with test_session() as db:
+                auth_session = db.query(AuthSession).one()
+                assert auth_session.refresh_token_hash != refresh_token
+                assert len(auth_session.refresh_token_hash) == 64
+                assert auth_session.refresh_expires_at is not None
+                assert auth_session.user_agent == "Nexus Test Chrome/1.0"
 
             current_user = client.get(
                 "/auth/me",
@@ -74,6 +84,53 @@ def test_authentication_flow_and_protected_current_user():
             )
             assert current_user.status_code == 200
             assert current_user.json()["email"] == "pessoa@example.com"
+
+            other_login = client.post(
+                "/auth/login",
+                json={"email": "pessoa@example.com", "password": "senha-segura-123"},
+                headers={"User-Agent": "Nexus Test Firefox/2.0"},
+            )
+            assert other_login.status_code == 200
+            other_token = other_login.json()["access_token"]
+            first_sessions = client.get(
+                "/auth/sessions",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert first_sessions.status_code == 200
+            assert {
+                session["user_agent"]: session["is_current"]
+                for session in first_sessions.json()
+            } == {
+                "Nexus Test Chrome/1.0": True,
+                "Nexus Test Firefox/2.0": False,
+            }
+            other_sessions = client.get(
+                "/auth/sessions",
+                headers={"Authorization": f"Bearer {other_token}"},
+            )
+            assert {
+                session["user_agent"]: session["is_current"]
+                for session in other_sessions.json()
+            } == {
+                "Nexus Test Chrome/1.0": False,
+                "Nexus Test Firefox/2.0": True,
+            }
+
+            rotated = client.post("/auth/refresh", json={"refresh_token": refresh_token})
+            assert rotated.status_code == 200
+            rotated_tokens = rotated.json()
+            assert rotated_tokens["refresh_token"] != refresh_token
+            assert client.get(
+                "/auth/me",
+                headers={"Authorization": f"Bearer {rotated_tokens['access_token']}"},
+            ).status_code == 200
+
+            replay = client.post("/auth/refresh", json={"refresh_token": refresh_token})
+            assert replay.status_code == 401
+            assert client.get(
+                "/auth/me",
+                headers={"Authorization": f"Bearer {rotated_tokens['access_token']}"},
+            ).status_code == 401
 
             assert client.get("/auth/me").status_code == 401
             assert client.get(
@@ -98,7 +155,10 @@ def test_registration_rejects_password_over_bcrypt_byte_limit():
     assert response.status_code == 422
 
 
-def test_root_version_health_and_cors_endpoints():
+def test_root_version_health_and_cors_endpoints(monkeypatch):
+    import App.main as main_module
+
+    monkeypatch.setattr(main_module, "REDIS_URL", "")
     with TestClient(app) as client:
         root = client.get("/")
         assert root.status_code == 200
@@ -117,7 +177,11 @@ def test_root_version_health_and_cors_endpoints():
 
         health = client.get("/health")
         assert health.status_code == 200
-        assert health.json() == {"status": "healthy", "database": "up"}
+        assert health.json() == {
+            "status": "healthy",
+            "database": "up",
+            "redis": "not_configured",
+        }
 
         preflight = client.options(
             "/auth/login",
@@ -129,6 +193,22 @@ def test_root_version_health_and_cors_endpoints():
         )
         assert preflight.status_code == 200
         assert preflight.headers["access-control-allow-origin"] == "http://localhost:5500"
+
+
+def test_health_returns_unavailable_when_configured_redis_is_down(monkeypatch):
+    import App.main as main_module
+
+    monkeypatch.setattr(main_module, "REDIS_URL", "redis://redis.example:6379/0")
+    monkeypatch.setattr(main_module, "is_redis_available", lambda _url: False)
+
+    response = TestClient(app).get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "degraded",
+        "database": "up",
+        "redis": "down",
+    }
 
 
 def test_account_profile_password_sessions_totp_and_delete():
