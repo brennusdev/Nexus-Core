@@ -14,6 +14,19 @@
     const forms = { login: null, register: null };
     const loader = document.getElementById("loader");
     const yearEl = document.getElementById("year");
+    const authStatus = document.getElementById("auth-status");
+    const authTabs = document.querySelector(".auth-tabs");
+    const cardTitle = document.querySelector(".login-card__title");
+    const cardSubtitle = document.querySelector(".login-card__subtitle");
+    const defaultTitle = cardTitle ? cardTitle.textContent : "";
+    const defaultSubtitle = cardSubtitle ? cardSubtitle.textContent : "";
+
+    function setAuthStatus(message, success) {
+        if (!authStatus) return;
+        authStatus.textContent = message;
+        authStatus.classList.toggle("auth-status--success", Boolean(success));
+        authStatus.hidden = !message;
+    }
 
     document.querySelectorAll("[data-form]").forEach((form) => {
         forms[form.dataset.form] = form;
@@ -148,35 +161,102 @@
             try {
                 await window.NexusApi.requestPasswordReset(email);
                 setError(document.getElementById("panel-login"), "email", "");
-                window.alert("Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.");
+                setAuthStatus("Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.", true);
             } catch (err) {
-                window.alert("Não foi possível solicitar a recuperação agora.");
+                setAuthStatus("Não foi possível solicitar a recuperação agora. Tente novamente.", false);
             }
         });
     }
 
     const actionParams = new URLSearchParams(window.location.search);
+    const passwordReset = actionParams.get("password_reset");
+    const passwordResetForm = document.getElementById("password-reset-form");
+    const resetCancel = document.getElementById("reset-cancel");
+
+    function clearPasswordResetParam() {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("password_reset");
+        window.history.replaceState(null, "", url);
+    }
+
+    function returnToLogin() {
+        if (passwordResetForm) passwordResetForm.hidden = true;
+        if (authTabs) authTabs.hidden = false;
+        if (cardTitle) cardTitle.textContent = defaultTitle;
+        if (cardSubtitle) cardSubtitle.textContent = defaultSubtitle;
+        setAuthStatus("", false);
+        activateTab("login");
+        clearPasswordResetParam();
+    }
+
+    if (passwordReset && passwordResetForm) {
+        if (authTabs) authTabs.hidden = true;
+        Object.values(forms).forEach((form) => {
+            if (form) form.hidden = true;
+        });
+        passwordResetForm.hidden = false;
+        if (cardTitle) cardTitle.textContent = "Redefinir senha";
+        if (cardSubtitle) cardSubtitle.textContent = "Escolha uma nova senha para sua conta.";
+
+        passwordResetForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const passwordInput = document.getElementById("reset-password");
+            const confirmInput = document.getElementById("reset-password-confirm");
+            const passwordError = document.getElementById("reset-password-error");
+            const confirmError = document.getElementById("reset-password-confirm-error");
+            const newPassword = passwordInput.value;
+            const confirmation = confirmInput.value;
+            passwordError.textContent = newPassword.length < 6
+                ? "A senha deve ter pelo menos 6 caracteres."
+                : "";
+            confirmError.textContent = confirmation !== newPassword
+                ? "As senhas não coincidem."
+                : "";
+            if (passwordError.textContent || confirmError.textContent) return;
+
+            setAuthStatus("", false);
+            loader.hidden = false;
+            passwordResetForm.querySelectorAll("input, button").forEach((element) => {
+                element.disabled = true;
+            });
+            try {
+                await window.NexusApi.confirmPasswordReset(passwordReset, newPassword);
+                passwordInput.value = "";
+                confirmInput.value = "";
+                passwordResetForm.hidden = true;
+                if (authTabs) authTabs.hidden = false;
+                activateTab("login");
+                if (cardTitle) cardTitle.textContent = "Senha atualizada";
+                if (cardSubtitle) cardSubtitle.textContent = "Entre usando sua nova senha.";
+                setAuthStatus("Senha redefinida com sucesso. Faça login novamente.", true);
+                clearPasswordResetParam();
+            } catch (error) {
+                setAuthStatus(error.message || "Não foi possível redefinir a senha. Solicite um novo link.", false);
+            } finally {
+                loader.hidden = true;
+                passwordResetForm.querySelectorAll("input, button").forEach((element) => {
+                    element.disabled = false;
+                });
+            }
+        });
+
+        passwordResetForm.addEventListener("input", (event) => {
+            const errorId = event.target.name === "new_password"
+                ? "reset-password-error"
+                : "reset-password-confirm-error";
+            const error = document.getElementById(errorId);
+            if (error) error.textContent = "";
+        });
+    }
+
+    if (resetCancel) resetCancel.addEventListener("click", returnToLogin);
+
     const emailConfirmation = actionParams.get("email_confirmation");
     if (emailConfirmation) {
         window.NexusApi.confirmEmail(emailConfirmation)
             .then(() => window.alert("E-mail confirmado com sucesso."))
             .catch((error) => window.alert(`Não foi possível confirmar o e-mail: ${error.message}`));
     }
-    const passwordReset = actionParams.get("password_reset");
-    if (passwordReset) {
-        const newPassword = window.prompt("Digite sua nova senha:");
-        if (newPassword) {
-            const confirmation = window.prompt("Confirme a nova senha:");
-            if (confirmation === newPassword) {
-                window.NexusApi.confirmPasswordReset(passwordReset, newPassword)
-                    .then(() => window.alert("Senha redefinida com sucesso. Faça login novamente."))
-                    .catch((error) => window.alert(`Não foi possível redefinir a senha: ${error.message}`));
-            } else {
-                window.alert("As senhas não coincidem.");
-            }
-        }
-    }
-
 /* --- Tema (4 fundos: claro, escuro, clássico, cyberpunk) --- */
     const themeToggle = document.getElementById("themeToggle");
 
@@ -197,7 +277,7 @@
     function applyTheme(theme) {
         theme = normalizeTheme(theme);
         document.documentElement.setAttribute("data-theme", theme);
-        localStorage.setItem("nexus_theme", theme);
+        window.NexusApi.localDataSet("nexus_theme", theme);
         if (themeToggle) {
             const idx = THEME_ORDER.indexOf(theme);
             const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
@@ -208,7 +288,7 @@
     }
 
     // Aplica tema salvo ao carregar
-    applyTheme(localStorage.getItem("nexus_theme") || "light");
+    applyTheme(window.NexusApi.localDataGet("nexus_theme") || "light");
 
     if (themeToggle) {
         themeToggle.addEventListener("click", () => {
@@ -222,5 +302,5 @@
     /* --- Init --- */
     if (yearEl) yearEl.textContent = new Date().getFullYear();
     const active = document.querySelector(".auth-tabs__tab--active");
-    if (active) activateTab(active.dataset.tab);
+    if (active && !passwordReset) activateTab(active.dataset.tab);
 })();
