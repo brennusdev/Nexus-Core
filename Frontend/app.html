@@ -692,7 +692,7 @@
                 <p class="app-desc" id="appDesc">Carregando…</p>
                 <div id="appContent" class="app-placeholder">
                     <span class="big" id="appIcon">📦</span>
-                    <p>Em breve! Esta área está sendo preparada.</p>
+                    <p role="status">Carregando ferramenta selecionada…</p>
                 </div>
             </section>
         </div>
@@ -731,8 +731,8 @@
         </div>
     </aside>
 
-    <script src="js/config.js?v=20261204" defer></script>
-    <script src="js/api.js?v=20261204" defer></script>
+    <script src="js/config.js?v=20261204"></script>
+    <script src="js/api.js?v=20261204"></script>
     <script src="js/auth.js" defer></script>
     <script src="js/dashboard.js" defer></script>
     <script src="js/project-generator.js"></script>
@@ -940,7 +940,7 @@
                             </div>`).join("") : '<div class="module-row"><strong>Nenhum projeto salvo</strong><span>Use o Project Generator</span></div>';
                     }).catch(() => {
                         let localProjects = [];
-                        try { localProjects = JSON.parse(localStorage.getItem("nexus_projects") || "[]"); } catch (_) {}
+                        try { localProjects = JSON.parse(window.NexusApi.localDataGet("nexus_projects") || "[]"); } catch (_) {}
                         target.innerHTML = localProjects.length ? localProjects.map((project) =>
                             `<div class="module-row"><strong>${escapeModule(project.name)}</strong><span>Backup local</span></div>`
                         ).join("") : '<div class="module-row"><strong>Nenhum projeto salvo</strong><span>Backup local vazio</span></div>';
@@ -958,7 +958,7 @@
                             </div>
                         </div>`;
                     let goals = [];
-                    try { goals = JSON.parse(localStorage.getItem("nexus_metas") || "[]"); } catch (_) {}
+                    try { goals = JSON.parse(window.NexusApi.localDataGet("nexus_metas") || "[]"); } catch (_) {}
                     document.getElementById("analyticsGoals").textContent = String(goals.length);
                     window.NexusApi.analyticsSummary().then((summary) => {
                         document.getElementById("analyticsEvents").textContent = String(summary.event_count);
@@ -984,11 +984,11 @@
                     target.innerHTML = definitions.map(([id, title, description]) => `
                         <label class="module-row">
                             <span><strong>${title}</strong><br><small>${description}</small></span>
-                            <input class="module-toggle" type="checkbox" data-automation="${id}" ${localStorage.getItem(`nexus_automation:${id}`) === "1" ? "checked" : ""}>
+                            <input class="module-toggle" type="checkbox" data-automation="${id}" ${window.NexusApi.localDataGet(`nexus_automation:${id}`) === "1" ? "checked" : ""}>
                         </label>`).join("");
                     target.querySelectorAll("[data-automation]").forEach((toggle) => {
                         toggle.addEventListener("change", () => {
-                            localStorage.setItem(`nexus_automation:${toggle.dataset.automation}`, toggle.checked ? "1" : "0");
+                            window.NexusApi.localDataSet(`nexus_automation:${toggle.dataset.automation}`, toggle.checked ? "1" : "0");
                             toast(toggle.checked ? "Automação ativada." : "Automação desativada.");
                         });
                     });
@@ -1241,7 +1241,7 @@
 
                     function loadNotes() {
                         try {
-                            const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+                            const saved = JSON.parse(window.NexusApi.localDataGet(storageKey) || "[]");
                             return Array.isArray(saved) ? saved : [];
                         } catch {
                             return [];
@@ -1249,13 +1249,13 @@
                     }
 
                     function saveNotes(nextNotes) {
-                        localStorage.setItem(storageKey, JSON.stringify(nextNotes));
+                        window.NexusApi.localDataSet(storageKey, JSON.stringify(nextNotes));
                     }
 
                     async function loadNotesFromApi() {
                         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
                         try {
-                            const legacy = localStorage.getItem(storageKey);
+                            const legacy = window.NexusApi.localDataGet(storageKey);
                             if (legacy && !await window.NexusApi.migrateLegacy(
                                 "notes",
                                 storageKey,
@@ -1477,7 +1477,7 @@
                 },
 
                 "configuracoes": function () {
-                    const savedLang = localStorage.getItem("nexus_lang") || "pt";
+                    const savedLang = window.NexusApi.localDataGet("nexus_lang") || "pt";
                     const cards = LANGUAGES.map((l) => `
                         <div class="lang-card lc-${l.code}${savedLang === l.code ? " lang-card--active" : ""}" data-lang="${l.code}">
                             <span class="lang-flag">${l.flag}</span>
@@ -1518,7 +1518,7 @@
                         card.addEventListener("click", () => {
                             appContent.querySelectorAll(".lang-card").forEach((c) => c.classList.remove("lang-card--active"));
                             card.classList.add("lang-card--active");
-                            localStorage.setItem("nexus_lang", card.dataset.lang);
+                            window.NexusApi.localDataSet("nexus_lang", card.dataset.lang);
                             const langName = LANGUAGES.find((l) => l.code === card.dataset.lang);
                             toast(`🌐 Idioma definido: ${langName ? langName.name : card.dataset.lang}`);
 
@@ -1530,15 +1530,15 @@
                     if (logoutBtn) {
                         logoutBtn.addEventListener("click", () => {
                             window.NexusApi.clearSession();
-                            localStorage.removeItem("nexus_theme");
+                            window.NexusApi.localDataRemove("nexus_theme");
                             window.location.href = "index.html";
                         });
                     }
                 },
 
 "temas": function () {
-                    const savedTheme = localStorage.getItem("nexus_theme") || "light";
-                    const savedAccent = localStorage.getItem("nexus_accent") || "#6c5ce7";
+                    const savedTheme = window.NexusApi.localDataGet("nexus_theme") || "light";
+                    const savedAccent = window.NexusApi.localDataGet("nexus_accent") || "#6c5ce7";
 
                     const swatches = ACCENTS.map((a) => `
                         <span class="accent-swatch${savedAccent === a.hex ? " accent-swatch--active" : ""}"
@@ -1580,7 +1580,7 @@
                         btn.addEventListener("click", () => {
                             const theme = btn.dataset.theme;
                             document.documentElement.setAttribute("data-theme", theme);
-                            localStorage.setItem("nexus_theme", theme);
+                            window.NexusApi.localDataSet("nexus_theme", theme);
                             appContent.querySelectorAll(".theme-btn").forEach((b) => b.classList.remove("theme-btn--active"));
                             btn.classList.add("theme-btn--active");
                             const tb = document.getElementById("themeToggle");
@@ -1593,7 +1593,7 @@
                         sw.addEventListener("click", () => {
                             const accent = sw.dataset.accent;
                             document.documentElement.style.setProperty("--color-primary", accent);
-                            localStorage.setItem("nexus_accent", accent);
+                            window.NexusApi.localDataSet("nexus_accent", accent);
                             appContent.querySelectorAll(".accent-swatch").forEach((s) => s.classList.remove("accent-swatch--active"));
                             sw.classList.add("accent-swatch--active");
                             toast("🌈 Cor de destaque alterada");
@@ -1603,9 +1603,9 @@
 
                 "perfil": function () {
                     const userName = localStorage.getItem("nexus_user") || "BlackCode";
-                    const savedBio = localStorage.getItem("nexus_bio") || "";
-                    const savedEmail = localStorage.getItem("nexus_email") || "";
-                    const savedAvatar = localStorage.getItem("nexus_avatar") || "";
+                    const savedBio = window.NexusApi.localDataGet("nexus_bio") || "";
+                    const savedEmail = window.NexusApi.localDataGet("nexus_email") || "";
+                    const savedAvatar = window.NexusApi.localDataGet("nexus_avatar") || "";
 
                     appContent.classList.remove("app-placeholder");
                     appContent.innerHTML = `
@@ -1647,7 +1647,7 @@
                             const reader = new FileReader();
                             reader.onload = (ev) => {
                                 const dataUrl = ev.target.result;
-                                localStorage.setItem("nexus_avatar", dataUrl);
+                                window.NexusApi.localDataSet("nexus_avatar", dataUrl);
                                 profileAvatar.innerHTML = `<img src="${dataUrl}" alt="Foto de perfil" />`;
                                 // atualiza avatar da sidebar/topbar
                                 const avs = document.querySelectorAll(".topbar__avatar, .sidebar__avatar");
@@ -1668,13 +1668,13 @@
                             const newName = nameEl.value.trim() || "BlackCode";
 
                             localStorage.setItem("nexus_user", newName);
-                            localStorage.setItem("nexus_email", emailEl.value.trim());
-                            localStorage.setItem("nexus_bio", bioEl.value.trim());
+                            window.NexusApi.localDataSet("nexus_email", emailEl.value.trim());
+                            window.NexusApi.localDataSet("nexus_bio", bioEl.value.trim());
                             try {
                                 await window.NexusApi.updateProfile({
                                     name: newName,
                                     bio: bioEl.value.trim(),
-                                    avatar_url: localStorage.getItem("nexus_avatar") || null
+                                    avatar_url: window.NexusApi.localDataGet("nexus_avatar") || null
                                 });
                             } catch (error) {
                                 toast(`⚠️ Perfil local salvo, mas não sincronizou: ${error.message}`);
@@ -1685,7 +1685,7 @@
                             if (userNameEl) userNameEl.textContent = newName;
                             const avs = document.querySelectorAll(".topbar__avatar, .sidebar__avatar");
                             avs.forEach((a) => {
-                                const saved = localStorage.getItem("nexus_avatar");
+                                const saved = window.NexusApi.localDataGet("nexus_avatar");
                                 if (!saved) { a.style.backgroundImage = ""; a.textContent = newName.charAt(0).toUpperCase(); }
                             });
 
@@ -1716,8 +1716,8 @@ toast("✅ Perfil salvo com sucesso!");
                             </div>
                             <div class="settings-section">
                                 <h3 class="settings-section__title">🖥️ Sessões</h3>
-                                <div id="sessionList">Carregando sessões...</div>
-                                <button class="btn" id="revokeSessionsBtn">Revogar todas as sessões</button>
+                                <div id="sessionList" aria-live="polite">Carregando sessões...</div>
+                                <button class="btn" id="revokeSessionsBtn" type="button">Revogar todas as sessões</button>
                             </div>
                             <div class="settings-section">
                                 <h3 class="settings-section__title">⚠️ Exclusão da conta</h3>
@@ -1759,28 +1759,108 @@ toast("✅ Perfil salvo com sucesso!");
                         }
                     });
 
+                    function describeSessionDevice(userAgent) {
+                        const value = String(userAgent || "");
+                        if (!value) return "Dispositivo desconhecido";
+
+                        const browser = /Edg(?:e|A|iOS)?\//.test(value)
+                            ? "Edge"
+                            : /Firefox\//.test(value)
+                                ? "Firefox"
+                                : /(?:Chrome|CriOS)\//.test(value)
+                                    ? "Chrome"
+                                    : /Safari\//.test(value)
+                                        ? "Safari"
+                                        : "Navegador";
+                        const platform = /Windows NT/.test(value)
+                            ? "Windows"
+                            : /Android/.test(value)
+                                ? "Android"
+                                : /iPhone|iPad|iPod/.test(value)
+                                    ? "iOS"
+                                    : /Mac OS X/.test(value)
+                                        ? "macOS"
+                                        : /Linux/.test(value)
+                                            ? "Linux"
+                                            : "sistema desconhecido";
+                        return `${browser} · ${platform}`;
+                    }
+
+                    function formatSessionDate(value) {
+                        const date = new Date(value);
+                        return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleString();
+                    }
+
+                    async function revokeListedSession(session, button) {
+                        button.disabled = true;
+                        try {
+                            await window.NexusApi.revokeSession(session.id);
+                            if (session.is_current) {
+                                window.NexusApi.clearSession();
+                                window.location.replace("index.html");
+                                return;
+                            }
+                            toast("Sessão revogada.");
+                            await loadSessions();
+                        } catch (error) {
+                            button.disabled = false;
+                            toast(`⚠️ Não foi possível revogar a sessão: ${error.message}`);
+                        }
+                    }
+
                     const loadSessions = async () => {
                         try {
                             const sessions = await window.NexusApi.listSessions();
-                            document.getElementById("sessionList").innerHTML = sessions.map((session) =>
-                                `<div class="settings-card"><span>${session.created_at}</span><button class="btn btn--sm" data-session-id="${session.id}">Revogar</button></div>`
-                            ).join("");
-                            document.querySelectorAll("[data-session-id]").forEach((button) => {
-                                button.addEventListener("click", async () => {
-                                    await window.NexusApi.revokeSession(button.dataset.sessionId);
-                                    loadSessions();
-                                });
+                            const list = document.getElementById("sessionList");
+                            list.replaceChildren();
+                            if (!sessions.length) {
+                                list.textContent = "Nenhuma sessão ativa.";
+                                return;
+                            }
+                            sessions.forEach((session) => {
+                                const device = describeSessionDevice(session.user_agent);
+                                const card = document.createElement("article");
+                                card.className = "settings-card";
+
+                                const details = document.createElement("div");
+                                const title = document.createElement("strong");
+                                title.textContent = session.is_current ? `${device} · Esta sessão` : device;
+                                const created = document.createElement("p");
+                                created.textContent = `Iniciada: ${formatSessionDate(session.created_at)}`;
+                                const expires = document.createElement("p");
+                                expires.textContent = `Expira: ${formatSessionDate(session.expires_at)}`;
+                                details.append(title, created, expires);
+
+                                const revokeButton = document.createElement("button");
+                                revokeButton.type = "button";
+                                revokeButton.className = "btn btn--sm";
+                                revokeButton.textContent = "Revogar";
+                                revokeButton.setAttribute(
+                                    "aria-label",
+                                    session.is_current ? "Revogar esta sessão neste dispositivo" : `Revogar sessão ${device}`
+                                );
+                                revokeButton.addEventListener("click", () => revokeListedSession(session, revokeButton));
+                                card.append(details, revokeButton);
+                                list.appendChild(card);
                             });
                         } catch (error) {
                             document.getElementById("sessionList").textContent = error.message;
                         }
                     };
                     loadSessions();
-                    document.getElementById("revokeSessionsBtn").addEventListener("click", async () => {
-                        await window.NexusApi.revokeAllSessions();
-                        window.NexusApi.clearSession();
-                        toast("Todas as sessões foram revogadas.");
-                        setTimeout(() => window.location.replace("index.html"), 800);
+                    document.getElementById("revokeSessionsBtn").addEventListener("click", async (event) => {
+                        if (!window.confirm("Isso revogará todas as sessões, inclusive a deste dispositivo. Deseja continuar?")) return;
+                        const button = event.currentTarget;
+                        button.disabled = true;
+                        try {
+                            await window.NexusApi.revokeAllSessions();
+                            window.NexusApi.clearSession();
+                            toast("Todas as sessões foram revogadas.");
+                            setTimeout(() => window.location.replace("index.html"), 800);
+                        } catch (error) {
+                            button.disabled = false;
+                            toast(`⚠️ Não foi possível revogar as sessões: ${error.message}`);
+                        }
                     });
                     document.getElementById("deleteAccountBtn").addEventListener("click", async () => {
                         if (!window.confirm("Esta ação excluirá permanentemente sua conta e dados.")) return;
@@ -1818,7 +1898,7 @@ toast("✅ Perfil salvo com sucesso!");
                     let state = defaultState;
 
                     try {
-                        const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+                        const saved = JSON.parse(window.NexusApi.localDataGet(storageKey) || "null");
                         if (saved && typeof saved === "object" && !Array.isArray(saved)) {
                             state = {
                                 ...defaultState,
@@ -1858,7 +1938,7 @@ toast("✅ Perfil salvo com sucesso!");
 
                     function saveState(nextState) {
                         try {
-                            localStorage.setItem(storageKey, JSON.stringify(nextState));
+                            window.NexusApi.localDataSet(storageKey, JSON.stringify(nextState));
                             state = nextState;
                             return true;
                         } catch (error) {
@@ -2398,7 +2478,7 @@ toast("✅ Perfil salvo com sucesso!");
                     let editingId = null;
 
                     try {
-                        const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+                        const saved = JSON.parse(window.NexusApi.localDataGet(storageKey) || "[]");
                         if (!Array.isArray(saved)) throw new TypeError("O armazenamento de snippets não contém uma lista.");
                         snippets = saved.filter((item) =>
                             item &&
@@ -2463,7 +2543,7 @@ toast("✅ Perfil salvo com sucesso!");
 
                     function persist(nextSnippets) {
                         try {
-                            localStorage.setItem(storageKey, JSON.stringify(nextSnippets));
+                            window.NexusApi.localDataSet(storageKey, JSON.stringify(nextSnippets));
                             return true;
                         } catch (error) {
                             console.error("Não foi possível salvar os snippets.", error);
@@ -2654,8 +2734,8 @@ toast("✅ Perfil salvo com sucesso!");
                     function buildInsights(brainNotesCount) {
                         let todos = [];
                         let metas = [];
-                        try { todos = JSON.parse(localStorage.getItem("nexus_todos") || "[]"); } catch (e) { /* ignore */ }
-                        try { metas = JSON.parse(localStorage.getItem("nexus_metas") || "[]"); } catch (e) { /* ignore */ }
+                        try { todos = JSON.parse(window.NexusApi.localDataGet("nexus_todos") || "[]"); } catch (e) { /* ignore */ }
+                        try { metas = JSON.parse(window.NexusApi.localDataGet("nexus_metas") || "[]"); } catch (e) { /* ignore */ }
 
                         const totalTodos = todos.length;
                         const doneTodos = todos.filter((t) => t.done).length;
@@ -2764,16 +2844,16 @@ toast("✅ Perfil salvo com sucesso!");
                     }
 
                     const loadNotes = () => {
-                        try { return normalizeBrainNotes(JSON.parse(localStorage.getItem(NOTES_STORAGE_KEY) || "[]")); }
+                        try { return normalizeBrainNotes(JSON.parse(window.NexusApi.localDataGet(NOTES_STORAGE_KEY) || "[]")); }
                         catch (e) { return []; }
                     };
                     let brainNotes = loadNotes();
-                    const saveNotes = () => localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(brainNotes));
+                    const saveNotes = () => window.NexusApi.localDataSet(NOTES_STORAGE_KEY, JSON.stringify(brainNotes));
 
                     async function loadNotesFromApi() {
                         if (!window.NexusApi || !window.NexusApi.resourceList || !window.NexusApi.getToken()) return;
                         try {
-                            const legacy = localStorage.getItem(NOTES_STORAGE_KEY);
+                            const legacy = window.NexusApi.localDataGet(NOTES_STORAGE_KEY);
                             if (legacy && !await window.NexusApi.migrateLegacy(
                                 "notes",
                                 NOTES_STORAGE_KEY,
@@ -2949,6 +3029,13 @@ toast("✅ Perfil salvo com sucesso!");
             // Executa o renderer da página se existir
             if (RENDERERS[app]) {
                 RENDERERS[app]();
+            } else {
+                appContent.classList.remove("app-placeholder");
+                appContent.innerHTML = `
+                    ${renderModuleHero("Módulo indisponível", "Esta ferramenta não está habilitada nesta versão.")}
+                    <div class="module-actions">
+                        <a class="btn btn--primary" href="dashboard.html">Voltar ao Dashboard</a>
+                    </div>`;
             }
         })();
     </script>
