@@ -497,12 +497,14 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .form-field__input::placeholder { color: #a0a5b1; }
 .form-field__input:focus { border-color: var(--color-primary); background: #fff; box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15); }
 .form-field__error { min-height: 1rem; font-size: var(--font-size-sm); color: var(--color-danger); }
+.form-field__error.auth-status--success { color: var(--color-primary); }
 
 .form-field__row { display: flex; align-items: center; justify-content: space-between; font-size: var(--font-size-sm); }
 .checkbox { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .checkbox input { accent-color: var(--color-primary); }
 .auth-form__link { color: var(--color-primary); font-weight: 600; }
 .auth-form__link:hover { text-decoration: underline; }
+.auth-form__link--button { align-self: center; padding: 0.4rem; border: 0; background: transparent; cursor: pointer; }
 
 /* --- Loader --- */
 .loader {
