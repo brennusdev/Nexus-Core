@@ -6,8 +6,10 @@
 #         acessam o banco via Depends(get_db)). Sem regra de negocio aqui.
 # ====================================================================
 from datetime import datetime, timedelta, timezone
+import secrets
+import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,6 +23,7 @@ from App.schemas.user import (
     PasswordChange,
     PasswordResetConfirm,
     PasswordResetRequest,
+    RefreshTokenRequest,
     Token,
     TotpEnable,
     UserLogin,
@@ -127,7 +130,7 @@ def register(payload: UserRegister, db: Session = Depends(get_db)) -> User:
     response_model=Token,
     summary="Autentica um usuario e retorna JWT",
 )
-def login(payload: UserLogin, db: Session = Depends(get_db)) -> Token:
+def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)) -> Token:
     """
     Login.
     - Credenciais invalidas retornam 401 (mensagem generica por seguranca:
@@ -148,18 +151,81 @@ def login(payload: UserLogin, db: Session = Depends(get_db)) -> Token:
                 detail="Codigo de dois fatores invalido.",
             )
 
-    import uuid
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    refresh_expires_at = now + timedelta(days=auth_service.config.REFRESH_TOKEN_EXPIRE_DAYS)
     auth_session = AuthSession(
         user_id=user.id,
         session_id=uuid.uuid4().hex,
-        expires_at=datetime.now(timezone.utc).replace(tzinfo=None)
-        + timedelta(minutes=auth_service.config.ACCESS_TOKEN_EXPIRE_MINUTES),
+        user_agent=request.headers.get("user-agent", "")[:512] or None,
+        expires_at=refresh_expires_at,
+        refresh_expires_at=refresh_expires_at,
     )
+    refresh_token = auth_service.create_refresh_token(user.id, auth_session.session_id)
+    auth_session.refresh_token_hash = auth_service.hash_refresh_token(refresh_token)
     db.add(auth_session)
     db.commit()
     db.refresh(auth_session)
     token = auth_service.create_access_token(subject=user.id, session_id=auth_session.session_id)
-    return Token(access_token=token, user=UserOut.model_validate(user))
+    return Token(access_token=token, refresh_token=refresh_token, user=UserOut.model_validate(user))
+
+
+@router.post("/refresh", response_model=Token, summary="Rotaciona os tokens da sessao")
+def refresh_tokens(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> Token:
+    token_payload = auth_service.decode_access_token(payload.refresh_token)
+    subject = token_payload.get("sub") if isinstance(token_payload, dict) else None
+    session_id = token_payload.get("sid") if isinstance(token_payload, dict) else None
+    if (
+        not token_payload
+        or token_payload.get("purpose") != "refresh"
+        or not isinstance(subject, str)
+        or not subject.isascii()
+        or not subject.isdigit()
+        or not isinstance(session_id, str)
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token invalido ou expirado.")
+
+    auth_session = (
+        db.query(AuthSession)
+        .filter(AuthSession.session_id == session_id, AuthSession.user_id == int(subject))
+        .with_for_update()
+        .first()
+    )
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if (
+        not auth_session
+        or auth_session.revoked
+        or not auth_session.refresh_expires_at
+        or auth_session.refresh_expires_at <= now
+        or auth_session.expires_at <= now
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token invalido ou expirado.")
+
+    presented_hash = auth_service.hash_refresh_token(payload.refresh_token)
+    if (
+        not auth_session.refresh_token_hash
+        or not secrets.compare_digest(auth_session.refresh_token_hash, presented_hash)
+    ):
+        auth_session.revoked = 1
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token reutilizado; sessao revogada.")
+
+    user = db.query(User).filter(User.id == auth_session.user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token invalido ou expirado.")
+
+    refresh_expires_at = now + timedelta(days=auth_service.config.REFRESH_TOKEN_EXPIRE_DAYS)
+    next_refresh_token = auth_service.create_refresh_token(user.id, auth_session.session_id)
+    auth_session.refresh_token_hash = auth_service.hash_refresh_token(next_refresh_token)
+    auth_session.refresh_expires_at = refresh_expires_at
+    auth_session.expires_at = refresh_expires_at
+    db.commit()
+
+    access_token = auth_service.create_access_token(subject=user.id, session_id=auth_session.session_id)
+    return Token(
+        access_token=access_token,
+        refresh_token=next_refresh_token,
+        user=UserOut.model_validate(user),
+    )
 
 
 @router.get(
@@ -256,9 +322,12 @@ def request_email_confirmation(
 
 @router.get("/sessions")
 def list_sessions(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[dict]:
+    token_payload = auth_service.decode_access_token(credentials.credentials) if credentials else None
+    current_session_id = token_payload.get("jti") if isinstance(token_payload, dict) else None
     sessions = db.query(AuthSession).filter(
         AuthSession.user_id == user.id,
         AuthSession.revoked == 0,
@@ -268,6 +337,8 @@ def list_sessions(
             "id": session.session_id,
             "created_at": session.created_at,
             "expires_at": session.expires_at,
+            "user_agent": session.user_agent,
+            "is_current": session.session_id == current_session_id,
         }
         for session in sessions
     ]
