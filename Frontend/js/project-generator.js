@@ -53,7 +53,7 @@
     }
 
     function getStorageKey() {
-        const owner = localStorage.getItem("nexus_user") || "guest";
+        const owner = localStorage.getItem("nexus_user_id") || "guest";
         return `${STORAGE_PREFIX}:${encodeURIComponent(owner)}`;
     }
 
@@ -119,7 +119,7 @@
     }
 
     function loadProjects() {
-        const raw = localStorage.getItem(getStorageKey());
+        const raw = window.NexusApi.localDataGet(getStorageKey());
         if (!raw) return [];
 
         const projects = JSON.parse(raw);
@@ -130,7 +130,7 @@
     }
 
     function saveProjects(projects) {
-        localStorage.setItem(getStorageKey(), JSON.stringify(projects.map(normalizeProject)));
+        window.NexusApi.localDataSet(getStorageKey(), JSON.stringify(projects.map(normalizeProject)));
     }
 
     async function loadProjectsFromApi() {
@@ -139,7 +139,7 @@
         }
         try {
             const storageKey = getStorageKey();
-            const legacy = localStorage.getItem(storageKey);
+            const legacy = window.NexusApi.localDataGet(storageKey);
             if (legacy) {
                 const localProjects = loadProjects();
                 const canImport = await window.NexusApi.migrateLegacy(
