@@ -26,6 +26,10 @@ services:
         value: HS256
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "60"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "30"
+      - key: REDIS_URL
+        sync: false
       - key: ENVIRONMENT
         value: production
       - key: CORS_ORIGINS
