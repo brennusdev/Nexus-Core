@@ -219,7 +219,9 @@
             auth: false,
             body: JSON.stringify(credentials)
         });
-        saveSession(data, remember, true);
+        if (data.access_token && data.refresh_token) {
+            saveSession(data, remember, true);
+        }
         return data;
     }
 
@@ -229,6 +231,38 @@
             auth: false,
             body: JSON.stringify(user)
         });
+    }
+
+    async function googleAuthorizeUrl() {
+        return request("/auth/social/google/authorize", { auth: false });
+    }
+
+    async function githubAuthorizeUrl() {
+        return request("/auth/social/github/authorize", { auth: false });
+    }
+
+    function saveSocialSession(accessToken, refreshToken) {
+        saveSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+            token_type: "bearer"
+        }, true, true);
+    }
+
+    async function adminUsers() {
+        return request("/auth/admin/users");
+    }
+
+    async function adminAudit() {
+        return request("/auth/admin/audit");
+    }
+
+    async function adminUnlockUser(userId) {
+        return request(`/auth/admin/users/${encodeURIComponent(userId)}/unlock`, { method: "POST" });
+    }
+
+    async function adminRevokeUserSessions(userId) {
+        return request(`/auth/admin/users/${encodeURIComponent(userId)}/revoke-sessions`, { method: "POST" });
     }
 
     async function currentUser() {
@@ -283,10 +317,50 @@
         });
     }
 
+    async function requestEmailMfaCode() {
+        return request("/auth/2fa/email/enable/request", { method: "POST" });
+    }
+
+    async function enableEmailMfa(code) {
+        return request("/auth/2fa/email/enable/confirm", {
+            method: "POST",
+            body: JSON.stringify({ code })
+        });
+    }
+
+    async function disableEmailMfa(payload) {
+        return request("/auth/2fa/email/disable", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async function generateRecoveryCodes(currentPassword) {
+        return request("/auth/2fa/recovery-codes", {
+            method: "POST",
+            body: JSON.stringify({ current_password: currentPassword })
+        });
+    }
+
     async function deleteAccount(password) {
         return request("/auth/account", {
             method: "DELETE",
             body: JSON.stringify({ password })
+        });
+    }
+
+    async function requestAccountDeletion(password) {
+        return request("/auth/account/delete/request", {
+            method: "POST",
+            body: JSON.stringify({ password })
+        });
+    }
+
+    async function cancelAccountDeletion(token) {
+        return request("/auth/account/delete/cancel", {
+            method: "POST",
+            auth: false,
+            body: JSON.stringify({ token })
         });
     }
 
@@ -562,7 +636,13 @@
         setupTotp,
         enableTotp,
         disableTotp,
+        requestEmailMfaCode,
+        enableEmailMfa,
+        disableEmailMfa,
+        generateRecoveryCodes,
         deleteAccount,
+        requestAccountDeletion,
+        cancelAccountDeletion,
         musicConfig,
         musicAuthorize,
         disconnectMusic,
@@ -584,6 +664,13 @@
         getToken,
         login,
         register,
+        googleAuthorizeUrl,
+        githubAuthorizeUrl,
+        saveSocialSession,
+        adminUsers,
+        adminAudit,
+        adminUnlockUser,
+        adminRevokeUserSessions,
         resourceList,
         resourceCreate,
         resourceUpdate,
