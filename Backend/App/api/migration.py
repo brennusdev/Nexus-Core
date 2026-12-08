@@ -66,10 +66,14 @@ def import_legacy_data(
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors()) from exc
 
-    db.add_all(
-        model(user_id=user.id, **record.model_dump())
-        for record in validated_records
-    )
+    serialized_records = []
+    for record in validated_records:
+        data = record.model_dump()
+        for key in ("labels", "depends_on", "shared_with"):
+            if key in data and isinstance(data[key], (list, dict)):
+                data[key] = json.dumps(data[key])
+        serialized_records.append(model(user_id=user.id, **data))
+    db.add_all(serialized_records)
     db.add(
         LegacyImport(
             user_id=user.id,
