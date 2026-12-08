@@ -1,10 +1,12 @@
+import hashlib
+import hmac
 import json
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request as FastAPIRequest
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -287,6 +289,92 @@ def redis_health() -> dict:
         return {"status": "not_configured", "configured": False}
     status_value = "up" if is_redis_available(config.REDIS_URL) else "down"
     return {"status": status_value, "configured": True}
+
+
+@router.get("/integrations/status")
+def integration_status(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[dict]:
+    connections = db.query(IntegrationConnection).filter(
+        IntegrationConnection.user_id == user.id
+    ).all()
+    providers = {"spotify", "github"}
+    providers.update(connection.provider for connection in connections)
+    return [
+        {
+            "provider": provider,
+            "connected": any(connection.provider == provider for connection in connections),
+            "expires_at": next(
+                (
+                    connection.expires_at.isoformat()
+                    for connection in connections
+                    if connection.provider == provider
+                ),
+                None,
+            ),
+        }
+        for provider in sorted(providers)
+    ]
+
+
+@router.post("/integrations/webhooks/github")
+async def github_webhook(request: FastAPIRequest) -> dict:
+    raw = await request.body()
+    signature = request.headers.get("X-Hub-Signature-256", "")
+    if not config.GITHUB_WEBHOOK_SECRET:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Webhook do GitHub não configurado.")
+    expected = "sha256=" + hmac.new(
+        config.GITHUB_WEBHOOK_SECRET.encode("utf-8"),
+        raw,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Assinatura do webhook inválida.")
+    payload = json.loads(raw.decode("utf-8"))
+    return {
+        "received": True,
+        "event": request.headers.get("X-GitHub-Event", "unknown"),
+        "delivery": request.headers.get("X-GitHub-Delivery"),
+        "repository": payload.get("repository", {}).get("full_name"),
+    }
+
+
+@router.post("/integrations/notifications/test")
+def test_external_notifications(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    sent = []
+    message = "Nexus Core: teste de integração de notificações."
+    for provider, url in (
+        ("slack", config.SLACK_WEBHOOK_URL),
+        ("discord", config.DISCORD_WEBHOOK_URL),
+    ):
+        if not url:
+            continue
+        body = json.dumps({"text": message}).encode("utf-8") if provider == "slack" else json.dumps({"content": message}).encode("utf-8")
+        webhook_request = Request(
+            url,
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urlopen(webhook_request, timeout=10) as response:
+                if 200 <= response.status < 300:
+                    sent.append(provider)
+        except (HTTPError, URLError):
+            continue
+    if sent:
+        db.add(Notification(
+            user_id=user.id,
+            title="Integração testada",
+            message=f"Notificação enviada para: {', '.join(sent)}.",
+            kind="success",
+        ))
+        db.commit()
+    return {"sent": sent}
 
 
 @router.post("/ai/chat")
