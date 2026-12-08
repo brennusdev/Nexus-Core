@@ -30,12 +30,12 @@ def test_authenticated_resource_crud_and_user_isolation():
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app) as client:
-            first = client.post("/auth/register", json={"name": "First User", "email": "first@example.com", "password": "password1"})
-            second = client.post("/auth/register", json={"name": "Second User", "email": "second@example.com", "password": "password2"})
-            token = client.post("/auth/login", json={"email": "first@example.com", "password": "password1"}).json()["access_token"]
+            first = client.post("/auth/register", json={"name": "First User", "email": "first@example.com", "password": "Password-123!"})
+            second = client.post("/auth/register", json={"name": "Second User", "email": "second@example.com", "password": "Password-456!"})
+            token = client.post("/auth/login", json={"email": "first@example.com", "password": "Password-123!"}).json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}
 
-            other_token = client.post("/auth/login", json={"email": "second@example.com", "password": "password2"}).json()["access_token"]
+            other_token = client.post("/auth/login", json={"email": "second@example.com", "password": "Password-456!"}).json()["access_token"]
             other_headers = {"Authorization": f"Bearer {other_token}"}
 
             resources = [
