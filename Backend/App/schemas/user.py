@@ -30,6 +30,8 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
     totp_code: str | None = Field(default=None, min_length=6, max_length=6)
+    email_code: str | None = Field(default=None, min_length=6, max_length=6)
+    recovery_code: str | None = Field(default=None, min_length=10, max_length=32)
 
     @field_validator("password")
     @classmethod
@@ -88,6 +90,15 @@ class TotpEnable(BaseModel):
     code: str = Field(min_length=6, max_length=6)
 
 
+class EmailMfaDisable(BaseModel):
+    current_password: str = Field(min_length=1)
+    totp_code: str | None = Field(default=None, min_length=6, max_length=6)
+
+
+class RecoveryCodesRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+
+
 # ---------- Saida (responses) ----------
 
 class UserOut(BaseModel):
@@ -101,6 +112,10 @@ class UserOut(BaseModel):
     avatar_url: str | None = None
     bio: str | None = None
     totp_enabled: bool
+    email_mfa_enabled: bool
+    password_expires_at: datetime | None = None
+    is_admin: bool = False
+    deleted_at: datetime | None = None
     created_at: datetime
 
 
