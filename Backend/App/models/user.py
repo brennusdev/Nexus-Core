@@ -30,6 +30,19 @@ class User(Base):
     bio = Column(Text, nullable=True)
     totp_secret = Column(String(64), nullable=True)
     totp_enabled = Column(Boolean, nullable=False, default=False)
+    email_mfa_enabled = Column(Boolean, nullable=False, default=False)
+    email_mfa_code_hash = Column(String(64), nullable=True)
+    email_mfa_code_expires_at = Column(DateTime, nullable=True)
+    email_mfa_code_sent_at = Column(DateTime, nullable=True)
+    email_mfa_code_attempts = Column(Integer, nullable=False, default=0)
+    failed_login_attempts = Column(Integer, nullable=False, default=0)
+    locked_until = Column(DateTime, nullable=True)
+    password_changed_at = Column(DateTime, nullable=True)
+    password_expires_at = Column(DateTime, nullable=True)
+    last_login_at = Column(DateTime, nullable=True)
+    last_login_ip = Column(String(100), nullable=True)
+    is_admin = Column(Boolean, nullable=False, default=False)
+    deleted_at = Column(DateTime, nullable=True)
     created_at = Column(
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
