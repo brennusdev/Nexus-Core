@@ -8,10 +8,12 @@ const user = {
     avatar_url: null,
     bio: null,
     totp_enabled: false,
+    email_mfa_enabled: false,
     created_at: "2026-01-01T00:00:00"
 };
 
 test.beforeEach(async ({ page }) => {
+    let emailMfaEnabled = false;
     let sessions = [
         {
             id: "session-current",
@@ -40,6 +42,37 @@ test.beforeEach(async ({ page }) => {
         if (pathname === "/auth/login" && request.method() === "POST") {
             const credentials = request.postDataJSON();
             if (credentials.email !== user.email || credentials.password !== "senha-segura-123") {
+                if (credentials.email === "mfa@example.com" && credentials.password === "senha-segura-123") {
+                    if (!credentials.email_code) {
+                        await route.fulfill({
+                            status: 202,
+                            contentType: "application/json",
+                            body: JSON.stringify({
+                                mfa_required: "email",
+                                message: "Enviamos um código para seu e-mail."
+                            })
+                        });
+                        return;
+                    }
+                    if (credentials.email_code === "123456") {
+                        await route.fulfill({
+                            contentType: "application/json",
+                            body: JSON.stringify({
+                                access_token: "mock-access-token",
+                                refresh_token: "mock-refresh-token",
+                                token_type: "bearer",
+                                user
+                            })
+                        });
+                        return;
+                    }
+                    await route.fulfill({
+                        status: 401,
+                        contentType: "application/json",
+                        body: JSON.stringify({ detail: "Código de dois fatores inválido ou expirado." })
+                    });
+                    return;
+                }
                 await route.fulfill({
                     status: 401,
                     contentType: "application/json",
@@ -60,7 +93,25 @@ test.beforeEach(async ({ page }) => {
         }
 
         if (pathname === "/auth/me") {
-            await route.fulfill({ contentType: "application/json", body: JSON.stringify(user) });
+            await route.fulfill({
+                contentType: "application/json",
+                body: JSON.stringify({ ...user, email_mfa_enabled: emailMfaEnabled })
+            });
+            return;
+        }
+
+        if (pathname === "/auth/2fa/email/enable/request" && request.method() === "POST") {
+            await route.fulfill({
+                status: 202,
+                contentType: "application/json",
+                body: JSON.stringify({ message: "Enviamos um código para seu e-mail." })
+            });
+            return;
+        }
+
+        if (pathname === "/auth/2fa/email/enable/confirm" && request.method() === "POST") {
+            emailMfaEnabled = true;
+            await route.fulfill({ status: 204 });
             return;
         }
 
@@ -118,6 +169,24 @@ test("invalid login displays an inline error and stays on login", async ({ page 
     await expect(page.locator('[data-error="login-password"]'))
         .toHaveText("E-mail ou senha inválidos.");
     await expect(page).toHaveURL(/index\.html$/);
+});
+
+test("email MFA login waits for and submits the emailed code", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill("mfa@example.com");
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+
+    await expect(page.locator("#loginMfaField")).toBeVisible();
+    await expect(page.locator("#loginMfaHint")).toContainText("Enviamos um código");
+    await page.locator("#login-mfa-code").fill("000000");
+    await page.locator('#panel-login button[type="submit"]').click();
+    await expect(page.locator('[data-error="login-mfa_code"]'))
+        .toHaveText("Código de dois fatores inválido ou expirado.");
+    await page.locator("#login-mfa-code").fill("123456");
+    await page.locator('#panel-login button[type="submit"]').click();
+
+    await expect(page).toHaveURL(/dashboard\.html$/);
 });
 
 test("password reset uses the form and validates matching passwords", async ({ page }) => {
@@ -225,4 +294,22 @@ test("security settings identify sessions and revoke a selected device", async (
 
     await expect(sessions).toHaveCount(1);
     await expect(page.locator("#sessionList")).toContainText("Chrome · Windows · Esta sessão");
+});
+
+test("security settings enable email MFA after code confirmation", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill(user.email);
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+    await expect(page.locator("#welcomeName")).toHaveText("Pessoa");
+
+    await page.goto("/app.html?app=seguranca");
+    await expect(page.locator("#emailMfaStatus")).toHaveText("Autenticação por e-mail desativada.");
+    await page.getByRole("button", { name: "Ativar códigos por e-mail" }).click();
+    await expect(page.locator("#emailMfaSetup")).toBeVisible();
+    await page.locator("#emailMfaCode").fill("123456");
+    await page.getByRole("button", { name: "Confirmar e-mail MFA" }).click();
+
+    await expect(page.locator("#emailMfaStatus")).toHaveText("Autenticação por e-mail ativa.");
+    await expect(page.locator("#recoveryCodesSection")).toBeVisible();
 });
