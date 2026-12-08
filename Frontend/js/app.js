@@ -21,6 +21,18 @@
     const defaultTitle = cardTitle ? cardTitle.textContent : "";
     const defaultSubtitle = cardSubtitle ? cardSubtitle.textContent : "";
 
+    const oauthParams = new URLSearchParams(window.location.search);
+    if (oauthParams.get("oauth_success") === "1") {
+        const accessToken = oauthParams.get("oauth_access_token");
+        const refreshToken = oauthParams.get("oauth_refresh_token");
+        if (accessToken && refreshToken) {
+            window.NexusApi.saveSocialSession(accessToken, refreshToken);
+            window.location.replace("dashboard.html");
+        } else {
+            setAuthStatus("Falha ao concluir o login social.", false);
+        }
+    }
+
     function setAuthStatus(message, success) {
         if (!authStatus) return;
         authStatus.textContent = message;
@@ -46,6 +58,30 @@
     }
 
     tabs.forEach((tab) => tab.addEventListener("click", () => activateTab(tab.dataset.tab)));
+
+    const googleLoginBtn = document.getElementById("googleLoginBtn");
+    if (googleLoginBtn) {
+        googleLoginBtn.addEventListener("click", async () => {
+            try {
+                const result = await window.NexusApi.googleAuthorizeUrl();
+                if (result.authorize_url) window.location.assign(result.authorize_url);
+            } catch (error) {
+                setAuthStatus(error.message, false);
+            }
+        });
+    }
+
+    const githubLoginBtn = document.getElementById("githubLoginBtn");
+    if (githubLoginBtn) {
+        githubLoginBtn.addEventListener("click", async () => {
+            try {
+                const result = await window.NexusApi.githubAuthorizeUrl();
+                if (result.authorize_url) window.location.assign(result.authorize_url);
+            } catch (error) {
+                setAuthStatus(error.message, false);
+            }
+        });
+    }
 
     /* --- Validação --- */
     function setError(form, fieldName, message) {
@@ -81,7 +117,18 @@
 
         ok = setError(form, "name", name.length < 3 ? "Informe seu nome completo." : "") && ok;
         ok = setError(form, "email", !email ? "Informe seu e-mail." : !emailRe.test(email) ? "E-mail inválido." : "") && ok;
-        ok = setError(form, "password", password.length < 6 ? "A senha deve ter pelo menos 6 caracteres." : "") && ok;
+        const passwordError = password.length < 12
+            ? "A senha deve ter pelo menos 12 caracteres."
+            : !/[A-Z]/.test(password)
+                ? "A senha deve conter uma letra maiúscula."
+                : !/[a-z]/.test(password)
+                    ? "A senha deve conter uma letra minúscula."
+                    : !/\d/.test(password)
+                        ? "A senha deve conter um número."
+                        : !/[!@#$%^&*(),.?":{}|<>_\-+=]/.test(password)
+                            ? "A senha deve conter um caractere especial."
+                            : "";
+        ok = setError(form, "password", passwordError) && ok;
         ok = setError(form, "confirm", confirm !== password ? "As senhas não coincidem." : "") && ok;
 
         return ok;
@@ -113,6 +160,17 @@
                     email: form.email.value.trim(),
                     password: form.password.value
                 };
+            const mfaInput = form.querySelector('[name="mfa_code"]');
+            const mfaCode = mfaInput ? mfaInput.value.trim() : "";
+            if (!isRegister && mfaCode) {
+                if (form.dataset.mfaMode === "email" && /^\d{6}$/.test(mfaCode)) {
+                    body.email_code = mfaCode;
+                } else if (/^\d{6}$/.test(mfaCode)) {
+                    body.totp_code = mfaCode;
+                } else {
+                    body.recovery_code = mfaCode;
+                }
+            }
 
             try {
                 if (isRegister) {
@@ -122,21 +180,41 @@
                         false
                     );
                 } else {
-                    await window.NexusApi.login(body, Boolean(form.remember.checked));
+                    const result = await window.NexusApi.login(body, Boolean(form.remember.checked));
+                    if (result.mfa_required === "email") {
+                        form.dataset.mfaMode = "email";
+                        document.getElementById("loginMfaField").hidden = false;
+                        document.getElementById("loginMfaHint").textContent =
+                            `${result.message} Também é possível usar um código de recuperação.`;
+                        mfaInput.focus();
+                        return;
+                    }
                 }
 
                 window.location.href = "dashboard.html";
             } catch (err) {
                 if (err.status === 401) {
-                    setError(form, "password", err.message);
+                    if (!isRegister && /dois fatores|código TOTP/i.test(err.message)) {
+                        if (form.dataset.mfaMode !== "email") {
+                            form.dataset.mfaMode = "factor";
+                            document.getElementById("loginMfaField").hidden = false;
+                            document.getElementById("loginMfaHint").textContent =
+                                "Informe seu código TOTP ou um código de recuperação.";
+                        }
+                        setError(form, "mfa_code", err.message);
+                    } else {
+                        setError(form, "password", err.message);
+                    }
                 } else if (err.status === 409) {
                     setError(form, "email", err.message);
                 } else if (err.status === 422) {
-                    setError(form, isRegister ? "email" : "password", err.message);
+                    setError(form, !isRegister && mfaCode ? "mfa_code" : isRegister ? "email" : "password", err.message);
+                } else if (err.status === 429 || err.status === 503) {
+                    setError(form, mfaCode ? "mfa_code" : "email", err.message);
                 } else {
                     console.error("Falha na autenticação com a API.", err);
-                    setError(form, "email",
-                        "Não foi possível conectar ao serviço de autenticação. Tente novamente.");
+                    setError(form, mfaCode ? "mfa_code" : "email",
+                        err.message || "Não foi possível conectar ao serviço de autenticação. Tente novamente.");
                 }
             } finally {
                 loader.hidden = true;
