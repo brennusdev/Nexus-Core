@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from App.core.config import ALGORITHM, CORS_ORIGINS, ENVIRONMENT, REDIS_URL
+import App.core.config as app_config
 
 # CORRECAO: Importa os models no startup da aplicacao.
 # MOTIVO: Sem isso o SQLAlchemy nao registra as tabelas (Base.metadata)
@@ -20,6 +21,9 @@ import App.models.note  # noqa: F401
 import App.models.project  # noqa: F401
 import App.models.legacy_import  # noqa: F401
 import App.models.session  # noqa: F401
+import App.models.recovery_code  # noqa: F401
+import App.models.password_history  # noqa: F401
+import App.models.profile_history  # noqa: F401
 import App.models.advanced  # noqa: F401
 from App.api.auth import router as auth_router
 from App.api.crud import create_crud_router
@@ -38,6 +42,17 @@ from App.services.redis_service import is_redis_available
 
 logger = logging.getLogger("nexus.api")
 logger.setLevel(logging.INFO)
+
+if app_config.SENTRY_DSN:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(
+            dsn=app_config.SENTRY_DSN,
+            environment=ENVIRONMENT,
+            traces_sample_rate=0.1,
+        )
+    except ImportError:
+        logger.warning("Sentry SDK não instalado; monitoramento de erros desativado.")
 
 
 def _log_event(event: str, **fields: object) -> None:
