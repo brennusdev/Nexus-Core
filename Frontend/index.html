@@ -92,7 +92,26 @@
                     </div>
                 </div>
 
+                <div class="form-field" id="loginMfaField" hidden>
+                    <label class="form-field__label" for="login-mfa-code">Código de autenticação ou recuperação</label>
+                    <input
+                        class="form-field__input"
+                        type="text"
+                        id="login-mfa-code"
+                        name="mfa_code"
+                        autocomplete="one-time-code"
+                        inputmode="text"
+                        maxlength="32"
+                    />
+                    <span class="form-field__error" data-error="login-mfa_code"></span>
+                    <small id="loginMfaHint" role="status" aria-live="polite"></small>
+                </div>
+
                 <button type="submit" class="btn btn--primary btn--block">Entrar no Nexus Core</button>
+                <div class="auth-social-actions" aria-label="Login social">
+                    <button type="button" class="btn btn--block" id="googleLoginBtn">Entrar com Google</button>
+                    <button type="button" class="btn btn--block" id="githubLoginBtn">Entrar com GitHub</button>
+                </div>
             </form>
 
             <!-- ===== Form CADASTRO ===== -->
@@ -133,9 +152,9 @@
                         type="password"
                         id="reg-password"
                         name="password"
-                        placeholder="Mínimo 6 caracteres"
+                        placeholder="12 caracteres, maiúscula, número e símbolo"
                         autocomplete="new-password"
-                        minlength="6"
+                        minlength="12"
                         required
                     />
                     <span class="form-field__error" data-error="reg-password"></span>
@@ -150,7 +169,7 @@
                         name="confirm"
                         placeholder="Repita a senha"
                         autocomplete="new-password"
-                        minlength="6"
+                        minlength="12"
                         required
                     />
                     <span class="form-field__error" data-error="reg-confirm"></span>
@@ -168,7 +187,7 @@
                         id="reset-password"
                         name="new_password"
                         autocomplete="new-password"
-                        minlength="6"
+                        minlength="12"
                         required
                     />
                     <span class="form-field__error" id="reset-password-error"></span>
@@ -181,7 +200,7 @@
                         id="reset-password-confirm"
                         name="confirm_password"
                         autocomplete="new-password"
-                        minlength="6"
+                        minlength="12"
                         required
                     />
                     <span class="form-field__error" id="reset-password-confirm-error"></span>
