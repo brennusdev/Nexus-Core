@@ -5,7 +5,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from App.models.note import Note
 from App.models.project import Project
 from App.models.task import Task
 from App.models.user import User
+from App.services import storage_service
 
 
 router = APIRouter(tags=["Advanced"])
@@ -33,6 +34,7 @@ class SyncCreate(BaseModel):
     device_id: str = Field(min_length=1, max_length=100)
     resource: str = Field(min_length=1, max_length=100)
     payload: dict
+    base_revision: int | None = Field(default=None, ge=1)
 
 
 class SQLQuery(BaseModel):
@@ -105,6 +107,24 @@ def analytics_summary(db: Session = Depends(get_db), user: User = Depends(get_cu
     return {"event_count": len(rows), "events": counts}
 
 
+@router.post("/files/upload")
+async def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    content = await file.read()
+    if len(content) > 10_000_000:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Arquivo excede 10 MB.")
+    try:
+        result = storage_service.save_upload(file.filename or "arquivo", content)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    audit(db, user, request, "files.upload", "files", json.dumps(result))
+    return result
+
+
 @router.post("/sync")
 def sync_resource(payload: SyncCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
     existing = db.query(SyncState).filter(
@@ -113,6 +133,15 @@ def sync_resource(payload: SyncCreate, db: Session = Depends(get_db), user: User
         SyncState.resource == payload.resource,
     ).first()
     if existing:
+        if payload.base_revision is not None and payload.base_revision != existing.revision:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": "Dados modificados em outro dispositivo.",
+                    "server_revision": existing.revision,
+                    "server_payload": json.loads(existing.payload),
+                },
+            )
         existing.revision += 1
         existing.payload = json.dumps(payload.payload)
         existing.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -270,6 +299,9 @@ def backup_restore(
             data.pop("user_id", None)
             data.pop("created_at", None)
             data.pop("updated_at", None)
+            for key in ("labels", "depends_on", "shared_with"):
+                if key in data and isinstance(data[key], (list, dict)):
+                    data[key] = json.dumps(data[key])
             db.add(model(user_id=user.id, **data))
             counts[key] += 1
     db.commit()
