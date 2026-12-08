@@ -1713,16 +1713,41 @@ toast("✅ Perfil salvo com sucesso!");
                                     <div class="form-field"><label class="form-field__label" for="totpCode">Código TOTP</label><input class="form-field__input" id="totpCode" maxlength="6" inputmode="numeric"></div>
                                     <button class="btn btn--primary" id="enableTotpBtn">Ativar 2FA</button>
                                 </div>
+                                <p id="emailMfaStatus" role="status" aria-live="polite">Carregando métodos de autenticação...</p>
+                                <button class="btn" id="setupEmailMfaBtn" type="button">Ativar códigos por e-mail</button>
+                                <div id="emailMfaSetup" hidden>
+                                    <p>Enviamos um código para o e-mail confirmado da sua conta.</p>
+                                    <div class="form-field"><label class="form-field__label" for="emailMfaCode">Código recebido</label><input class="form-field__input" id="emailMfaCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></div>
+                                    <button class="btn btn--primary" id="enableEmailMfaBtn" type="button">Confirmar e-mail MFA</button>
+                                </div>
+                                <div id="emailMfaDisable" hidden>
+                                    <div class="form-field"><label class="form-field__label" for="emailMfaPassword">Senha atual para desativar</label><input class="form-field__input" id="emailMfaPassword" type="password" autocomplete="current-password"></div>
+                                    <div class="form-field" id="emailMfaTotpField" hidden><label class="form-field__label" for="emailMfaTotpCode">Código TOTP</label><input class="form-field__input" id="emailMfaTotpCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></div>
+                                    <button class="btn btn--danger" id="disableEmailMfaBtn" type="button">Desativar códigos por e-mail</button>
+                                </div>
+                                <div id="recoveryCodesSection" hidden>
+                                    <h4>Códigos de recuperação</h4>
+                                    <p>Gere códigos de uso único e guarde-os fora deste dispositivo. A geração invalida os códigos anteriores.</p>
+                                    <div class="form-field"><label class="form-field__label" for="recoveryCodesPassword">Confirme sua senha</label><input class="form-field__input" id="recoveryCodesPassword" type="password" autocomplete="current-password"></div>
+                                    <button class="btn" id="generateRecoveryCodesBtn" type="button">Gerar novos códigos</button>
+                                    <pre id="recoveryCodesOutput" hidden></pre>
+                                </div>
                             </div>
                             <div class="settings-section">
                                 <h3 class="settings-section__title">🖥️ Sessões</h3>
                                 <div id="sessionList" aria-live="polite">Carregando sessões...</div>
                                 <button class="btn" id="revokeSessionsBtn" type="button">Revogar todas as sessões</button>
                             </div>
+                            <div class="settings-section" id="adminSection" hidden>
+                                <h3 class="settings-section__title">🛡️ Administração e auditoria</h3>
+                                <div id="adminUsersList" aria-live="polite">Carregando usuários...</div>
+                                <h4>Eventos administrativos</h4>
+                                <div id="adminAuditList" aria-live="polite">Carregando auditoria...</div>
+                            </div>
                             <div class="settings-section">
                                 <h3 class="settings-section__title">⚠️ Exclusão da conta</h3>
                                 <div class="form-field"><label class="form-field__label" for="deletePassword">Confirme sua senha</label><input class="form-field__input" id="deletePassword" type="password" autocomplete="current-password"></div>
-                                <button class="btn btn--danger" id="deleteAccountBtn">Excluir conta permanentemente</button>
+                                <button class="btn btn--danger" id="deleteAccountBtn">Iniciar exclusão gradual</button>
                             </div>
                         </div>`;
 
@@ -1754,6 +1779,121 @@ toast("✅ Perfil salvo com sucesso!");
                             await window.NexusApi.enableTotp(document.getElementById("totpCode").value);
                             toast("🛡️ 2FA ativado.");
                             document.getElementById("totpSetup").hidden = true;
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+                    const emailMfaStatus = document.getElementById("emailMfaStatus");
+                    const emailMfaSetup = document.getElementById("emailMfaSetup");
+                    const setupEmailMfaBtn = document.getElementById("setupEmailMfaBtn");
+                    const emailMfaDisable = document.getElementById("emailMfaDisable");
+                    const recoveryCodesSection = document.getElementById("recoveryCodesSection");
+
+                    window.NexusApi.currentUser().then((user) => {
+                        emailMfaStatus.textContent = user.email_mfa_enabled
+                            ? "Autenticação por e-mail ativa."
+                            : "Autenticação por e-mail desativada.";
+                        setupEmailMfaBtn.hidden = user.email_mfa_enabled;
+                        emailMfaDisable.hidden = !user.email_mfa_enabled;
+                        document.getElementById("emailMfaTotpField").hidden = !user.totp_enabled;
+                        recoveryCodesSection.hidden = !user.email_mfa_enabled && !user.totp_enabled;
+                        if (user.is_admin) {
+                            const adminSection = document.getElementById("adminSection");
+                            adminSection.hidden = false;
+                            Promise.all([
+                                window.NexusApi.adminUsers(),
+                                window.NexusApi.adminAudit()
+                            ]).then(([users, audit]) => {
+                                const usersList = document.getElementById("adminUsersList");
+                                usersList.replaceChildren();
+                                users.forEach((item) => {
+                                    const row = document.createElement("article");
+                                    const title = document.createElement("strong");
+                                    title.textContent = `${item.name} — ${item.email}`;
+                                    const detail = document.createElement("span");
+                                    detail.textContent = `Sessões ativas: ${item.active_sessions}; ${item.locked ? "bloqueado" : "ativo"}`;
+                                    const unlock = document.createElement("button");
+                                    unlock.type = "button";
+                                    unlock.className = "btn";
+                                    unlock.textContent = "Desbloquear";
+                                    unlock.addEventListener("click", async () => {
+                                        await window.NexusApi.adminUnlockUser(item.id);
+                                        toast("Usuário desbloqueado.");
+                                    });
+                                    const revoke = document.createElement("button");
+                                    revoke.type = "button";
+                                    revoke.className = "btn";
+                                    revoke.textContent = "Revogar sessões";
+                                    revoke.addEventListener("click", async () => {
+                                        await window.NexusApi.adminRevokeUserSessions(item.id);
+                                        toast("Sessões revogadas.");
+                                    });
+                                    row.append(title, document.createElement("br"), detail, document.createElement("br"), unlock, revoke);
+                                    usersList.appendChild(row);
+                                });
+                                const auditList = document.getElementById("adminAuditList");
+                                auditList.replaceChildren();
+                                audit.slice(0, 100).forEach((item) => {
+                                    const row = document.createElement("p");
+                                    row.textContent = `${item.created_at}: ${item.action} ${item.resource || ""} ${item.details || ""}`;
+                                    auditList.appendChild(row);
+                                });
+                            }).catch((error) => {
+                                document.getElementById("adminUsersList").textContent = `Não foi possível carregar administração: ${error.message}`;
+                            });
+                        }
+                    }).catch((error) => {
+                        emailMfaStatus.textContent = `Não foi possível carregar os métodos MFA: ${error.message}`;
+                    });
+
+                    setupEmailMfaBtn.addEventListener("click", async () => {
+                        try {
+                            const result = await window.NexusApi.requestEmailMfaCode();
+                            emailMfaStatus.textContent = result.message || "Código enviado.";
+                            emailMfaSetup.hidden = false;
+                            document.getElementById("emailMfaCode").focus();
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+                    document.getElementById("enableEmailMfaBtn").addEventListener("click", async () => {
+                        try {
+                            await window.NexusApi.enableEmailMfa(document.getElementById("emailMfaCode").value);
+                            emailMfaSetup.hidden = true;
+                            setupEmailMfaBtn.hidden = true;
+                            emailMfaDisable.hidden = false;
+                            recoveryCodesSection.hidden = false;
+                            emailMfaStatus.textContent = "Autenticação por e-mail ativa.";
+                            toast("🛡️ Autenticação por e-mail ativada.");
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+                    document.getElementById("disableEmailMfaBtn").addEventListener("click", async () => {
+                        try {
+                            await window.NexusApi.disableEmailMfa({
+                                current_password: document.getElementById("emailMfaPassword").value,
+                                totp_code: document.getElementById("emailMfaTotpCode").value || undefined
+                            });
+                            emailMfaDisable.hidden = true;
+                            setupEmailMfaBtn.hidden = false;
+                            emailMfaStatus.textContent = "Autenticação por e-mail desativada.";
+                            const user = await window.NexusApi.currentUser();
+                            recoveryCodesSection.hidden = !user.totp_enabled;
+                            toast("Autenticação por e-mail desativada.");
+                        } catch (error) {
+                            toast(`⚠️ ${error.message}`);
+                        }
+                    });
+                    document.getElementById("generateRecoveryCodesBtn").addEventListener("click", async () => {
+                        try {
+                            const result = await window.NexusApi.generateRecoveryCodes(
+                                document.getElementById("recoveryCodesPassword").value
+                            );
+                            document.getElementById("recoveryCodesOutput").textContent = result.codes.join("\n");
+                            document.getElementById("recoveryCodesOutput").hidden = false;
+                            document.getElementById("recoveryCodesPassword").value = "";
+                            toast("Guarde os códigos de recuperação em um local seguro.");
                         } catch (error) {
                             toast(`⚠️ ${error.message}`);
                         }
@@ -1863,11 +2003,12 @@ toast("✅ Perfil salvo com sucesso!");
                         }
                     });
                     document.getElementById("deleteAccountBtn").addEventListener("click", async () => {
-                        if (!window.confirm("Esta ação excluirá permanentemente sua conta e dados.")) return;
+                        if (!window.confirm("Esta ação iniciará uma exclusão gradual; você terá 30 dias para cancelar.")) return;
                         try {
-                            await window.NexusApi.deleteAccount(document.getElementById("deletePassword").value);
+                            await window.NexusApi.requestAccountDeletion(document.getElementById("deletePassword").value);
                             window.NexusApi.clearSession();
-                            window.location.replace("index.html");
+                            toast("Exclusão iniciada. Verifique o e-mail para cancelar.");
+                            setTimeout(() => window.location.replace("index.html"), 800);
                         } catch (error) {
                             toast(`⚠️ ${error.message}`);
                         }
