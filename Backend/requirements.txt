@@ -52,6 +52,12 @@ pydantic[email]>=2.14.2,<3.0
 # nos testes atuais — validar ao integrar cache/filas em producao)
 redis>=8.1.0,<9.0
 
+# --- Storage e observabilidade ---
+cryptography>=46.0.0,<47.0
+boto3>=1.42.0,<2.0
+azure-storage-blob>=12.27.0,<13.0
+sentry-sdk>=2.47.0,<3.0
+
 # --- Testes ---
 # Validado: 9.2.0 (aviso de deprecacao do anyio sobre CallSpec2; nao afeta os testes)
 pytest>=9.2.0,<10.0
