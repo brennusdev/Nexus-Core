@@ -1,3 +1,4 @@
+import json
 from typing import Any, Type
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -17,7 +18,11 @@ def create_crud_router(model: Type[Any], create_schema: Type[Any], update_schema
 
     @router.post("", response_model=output_schema, status_code=status.HTTP_201_CREATED)
     def create_item(payload: create_schema, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-        item = model(user_id=user.id, **payload.model_dump())
+        data = payload.model_dump()
+        for key in ("labels", "depends_on", "shared_with"):
+            if key in data and isinstance(data[key], (list, dict)):
+                data[key] = json.dumps(data[key])
+        item = model(user_id=user.id, **data)
         db.add(item)
         db.commit()
         db.refresh(item)
@@ -36,6 +41,8 @@ def create_crud_router(model: Type[Any], create_schema: Type[Any], update_schema
         if not item:
             raise HTTPException(status_code=404, detail=f"{name} not found")
         for key, value in payload.model_dump(exclude_unset=True).items():
+            if key in ("labels", "depends_on", "shared_with") and isinstance(value, (list, dict)):
+                value = json.dumps(value)
             setattr(item, key, value)
         db.commit()
         db.refresh(item)
