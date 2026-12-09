@@ -52,6 +52,14 @@
             .replace(/'/g, "&#39;");
     }
 
+    function toGitHubRepositoryName(value) {
+        return value
+            .trim()
+            .replace(/[^a-zA-Z0-9._-]+/g, "-")
+            .replace(/^[.-]+|[.-]+$/g, "")
+            .slice(0, 100) || "nexus-project";
+    }
+
     function getStorageKey() {
         const owner = localStorage.getItem("nexus_user_id") || "guest";
         return `${STORAGE_PREFIX}:${encodeURIComponent(owner)}`;
@@ -73,6 +81,7 @@
             name: project.name,
             templateId: project.templateId || TEMPLATES[0].id,
             repository: project.repository || "",
+            private: Boolean(project.private),
             modules: Array.isArray(project.modules) ? project.modules : [],
             customFeatures: Array.isArray(project.customFeatures) ? project.customFeatures : [],
             createdAt: project.createdAt || new Date().toISOString()
@@ -83,6 +92,7 @@
         return JSON.stringify({
             templateId: project.templateId || TEMPLATES[0].id,
             repository: project.repository || "",
+            private: Boolean(project.private),
             modules: project.modules || [],
             customFeatures: project.customFeatures || [],
             createdAt: project.createdAt || null
@@ -93,6 +103,7 @@
         let extras = {
             templateId: TEMPLATES[0].id,
             repository: "",
+            private: false,
             modules: [],
             customFeatures: [],
             createdAt: project.created_at
@@ -112,6 +123,7 @@
             name: project.name,
             templateId: extras.templateId,
             repository: extras.repository,
+            private: extras.private,
             modules: extras.modules,
             customFeatures: extras.customFeatures,
             createdAt: extras.createdAt || project.created_at
@@ -188,6 +200,21 @@
             return;
         }
 
+        let githubConnection = { configured: false, connected: false };
+        let githubStatusError = "";
+        try {
+            githubConnection = await window.NexusApi.githubIntegrationStatus();
+        } catch (error) {
+            githubStatusError = error.message;
+        }
+
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("github_connected") === "1") {
+            toast("Conta do GitHub conectada com sucesso.");
+            url.searchParams.delete("github_connected");
+            window.history.replaceState(null, "", url);
+        }
+
         let selectedTemplateId = TEMPLATES[0].id;
         let openProjectId = null;
 
@@ -201,8 +228,23 @@
                     </div>
                     <div class="project-generator__notice">
                         ${projectsApiEnabled
-                            ? "Projetos sincronizados com a API. A criação de repositórios remotos ainda não está conectada."
-                            : "API indisponível: os projetos estão salvos neste navegador por enquanto. A criação de repositórios remotos ainda não está conectada."}
+                            ? "Projetos sincronizados com a API."
+                            : "API indisponível: os projetos ficam salvos neste navegador."}
+                    </div>
+                    <div class="project-generator__notice" id="githubIntegrationPanel">
+                        <p id="githubIntegrationStatus" role="status" aria-live="polite">
+                            ${githubStatusError
+                                ? `Não foi possível verificar o GitHub: ${escapeHtml(githubStatusError)}`
+                                : githubConnection.connected
+                                    ? "GitHub conectado à sua conta."
+                                    : githubConnection.configured
+                                        ? "Conecte o GitHub para criar repositórios."
+                                        : "Integração GitHub requer credenciais OAuth do administrador."}
+                        </p>
+                        <button class="btn btn--sm" type="button" id="githubConnectBtn"
+                            ${githubConnection.configured && !githubConnection.connected ? "" : "hidden"}>
+                            Conectar GitHub
+                        </button>
                     </div>
                 </section>
 
@@ -223,6 +265,10 @@
                             <label for="projectRepository">URL do repositório (opcional)</label>
                             <input id="projectRepository" name="repository" type="url" placeholder="https://github.com/usuario/repositorio" />
                         </div>
+                        <label class="project-generator__check project-generator__field--wide">
+                            <input type="checkbox" id="projectPrivate" />
+                            Criar repositório privado no GitHub
+                        </label>
                         <fieldset class="project-generator__field project-generator__field--wide project-generator__modules">
                             <legend>Módulos iniciais do dashboard</legend>
                             ${MODULES.map((module) => `
@@ -251,6 +297,20 @@
         const templatesEl = appContent.querySelector("#projectTemplates");
         const form = appContent.querySelector("#projectCreateForm");
         const projectList = appContent.querySelector("#projectList");
+        const githubConnectButton = appContent.querySelector("#githubConnectBtn");
+
+        if (githubConnectButton) {
+            githubConnectButton.addEventListener("click", async () => {
+                githubConnectButton.disabled = true;
+                try {
+                    const authorization = await window.NexusApi.githubIntegrationAuthorizeUrl();
+                    window.location.assign(authorization.authorize_url);
+                } catch (error) {
+                    toast(`Não foi possível conectar ao GitHub: ${error.message}`);
+                    githubConnectButton.disabled = false;
+                }
+            });
+        }
 
         form.elements.repository.addEventListener("input", () => {
             form.elements.repository.setCustomValidity("");
@@ -304,7 +364,12 @@
                         </div>
                         ${project.repository
                             ? `<a class="project-generator__repo" href="${escapeHtml(project.repository)}" target="_blank" rel="noopener noreferrer">Abrir repositório ↗</a>`
-                            : '<span class="project-generator__card-meta">Repositório ainda não vinculado</span>'}
+                            : `<span class="project-generator__card-meta">Repositório ainda não vinculado</span>
+                                ${githubConnection.connected
+                                    ? `<button class="btn btn--sm" type="button" data-create-github-repo="${escapeHtml(project.id)}">
+                                        Criar repositório ${project.private ? "privado" : "público"} no GitHub
+                                    </button>`
+                                    : ""}`}
                         <div>
                             <strong>${featureTags.length} funcionalidade${featureTags.length === 1 ? "" : "s"}</strong>
                             <div class="project-generator__tags" aria-label="Funcionalidades do projeto">
@@ -436,6 +501,7 @@
                 name,
                 templateId: selectedTemplateId,
                 repository,
+                private: form.querySelector("#projectPrivate").checked,
                 modules,
                 customFeatures: customFeature ? [customFeature] : [],
                 createdAt: new Date().toISOString()
@@ -476,6 +542,30 @@
         });
 
         projectList.addEventListener("click", (event) => {
+            const createRepositoryButton = event.target.closest("[data-create-github-repo]");
+            if (createRepositoryButton) {
+                const project = projects.find((item) => item.id === createRepositoryButton.dataset.createGithubRepo);
+                if (!project) return;
+                createRepositoryButton.disabled = true;
+                window.NexusApi.createGitHubRepository({
+                    name: toGitHubRepositoryName(project.name),
+                    description: getTemplate(project.templateId).description,
+                    private: project.private
+                }).then((repository) => {
+                    if (!repository.html_url) {
+                        throw new Error("O GitHub não retornou a URL do repositório criado.");
+                    }
+                    project.repository = repository.html_url;
+                    if (persistAndRender("Repositório criado no GitHub.")) {
+                        syncProjectUpdate(project);
+                    }
+                }).catch((error) => {
+                    toast(`Não foi possível criar o repositório: ${error.message}`);
+                    createRepositoryButton.disabled = false;
+                });
+                return;
+            }
+
             const removeFeatureButton = event.target.closest("[data-remove-feature]");
             if (removeFeatureButton) {
                 const project = projects.find((item) => item.id === removeFeatureButton.dataset.removeFeature);
