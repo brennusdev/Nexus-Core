@@ -1,5 +1,6 @@
 import os
 import re
+from urllib.parse import parse_qs, urlparse
 
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test-only-signing-key-with-at-least-32-characters"
@@ -19,7 +20,7 @@ from App.models.user import User
 from App.services.auth_service import verify_password
 
 
-def test_authentication_flow_and_protected_current_user():
+def test_authentication_flow_and_protected_current_user(monkeypatch):
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -86,6 +87,31 @@ def test_authentication_flow_and_protected_current_user():
             )
             assert current_user.status_code == 200
             assert current_user.json()["email"] == "pessoa@example.com"
+
+            import App.core.config as app_config
+
+            monkeypatch.setattr(app_config, "GITHUB_CLIENT_ID", "github-client-id")
+            monkeypatch.setattr(app_config, "GITHUB_CLIENT_SECRET", "github-client-secret")
+            monkeypatch.setattr(
+                app_config,
+                "GITHUB_REDIRECT_URI",
+                "https://api.example.com/integrations/github/callback",
+            )
+            github_headers = {"Authorization": f"Bearer {token}"}
+            github_status = client.get("/integrations/github/status", headers=github_headers)
+            assert github_status.status_code == 200
+            assert github_status.json() == {"configured": True, "connected": False}
+
+            github_authorization = client.get(
+                "/integrations/github/authorize",
+                headers=github_headers,
+            )
+            assert github_authorization.status_code == 200
+            authorize_url = github_authorization.json()["authorize_url"]
+            query = parse_qs(urlparse(authorize_url).query)
+            assert query["scope"] == ["repo"]
+            assert query["redirect_uri"] == ["https://api.example.com/integrations/github/callback"]
+            assert query["state"]
 
             other_login = client.post(
                 "/auth/login",
