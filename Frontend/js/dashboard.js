@@ -488,6 +488,90 @@ function updateFinance() {
     const FOCUS_WORK = 25 * 60;   // 25 min
     const FOCUS_BREAK = 5 * 60;   // 5 min
     const FOCUS_CYCLES = 4;
+    const FOCUS_STORAGE_KEY = "nexus_focus_daily";
+    const ACTIVITY_STORAGE_KEY = "nexus_recent_activity";
+
+    function todayKey() {
+        const date = new Date();
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function loadFocusStats() {
+        try {
+            const stored = JSON.parse(window.NexusApi.localDataGet(FOCUS_STORAGE_KEY) || "null");
+            if (stored && stored.date === todayKey()) {
+                return {
+                    date: stored.date,
+                    seconds: Math.max(0, Number(stored.seconds) || 0),
+                    sessions: Math.max(0, Number(stored.sessions) || 0)
+                };
+            }
+        } catch (error) {
+            window.NexusApi.reportLocalOnly(FOCUS_STORAGE_KEY, "O registro diário de foco não pôde ser lido.");
+        }
+        return { date: todayKey(), seconds: 0, sessions: 0 };
+    }
+
+    let focusStats = loadFocusStats();
+
+    function renderFocusStats() {
+        const timeValue = document.getElementById("focusTimeValue");
+        const sessionsValue = document.getElementById("focusSessionsValue");
+        const hours = Math.floor(focusStats.seconds / 3600);
+        const minutes = Math.floor((focusStats.seconds % 3600) / 60);
+        if (timeValue) timeValue.textContent = hours ? `${hours}h ${minutes}m` : `${minutes} min`;
+        if (sessionsValue) sessionsValue.textContent = focusStats.sessions;
+    }
+
+    function saveFocusStats() {
+        window.NexusApi.localDataSet(FOCUS_STORAGE_KEY, JSON.stringify(focusStats));
+        renderFocusStats();
+    }
+
+    function resetFocusStatsIfNewDay() {
+        if (focusStats.date !== todayKey()) {
+            focusStats = { date: todayKey(), seconds: 0, sessions: 0 };
+            saveFocusStats();
+        }
+    }
+
+    const activityList = document.getElementById("recentActivityList");
+
+    function loadActivity() {
+        try {
+            const activity = JSON.parse(window.NexusApi.localDataGet(ACTIVITY_STORAGE_KEY) || "[]");
+            return Array.isArray(activity) ? activity.slice(0, 100) : [];
+        } catch (error) {
+            window.NexusApi.reportLocalOnly(ACTIVITY_STORAGE_KEY, "O histórico de atividades não pôde ser lido.");
+            return [];
+        }
+    }
+
+    function renderActivity() {
+        if (!activityList) return;
+        const activity = loadActivity().slice(0, 8);
+        window.NexusWidgets.renderList(activityList, activity, (item) => {
+            const elapsedMinutes = Math.max(0, Math.floor((Date.now() - item.time) / 60000));
+            const timeLabel = elapsedMinutes < 1 ? "agora" : elapsedMinutes < 60
+                ? `há ${elapsedMinutes} min`
+                : elapsedMinutes < 1440
+                    ? `há ${Math.floor(elapsedMinutes / 60)}h`
+                    : `há ${Math.floor(elapsedMinutes / 1440)} dia(s)`;
+            return `<li class="activity-item"><span class="a-dot a-dot--blue"></span><div><p>${escapeHtml(item.text)}</p><time>${timeLabel}</time></div></li>`;
+        }, "Nenhuma atividade registrada ainda.", "activity-empty");
+    }
+
+    function recordActivity(text) {
+        const activity = loadActivity();
+        activity.unshift({ text, time: Date.now() });
+        window.NexusApi.localDataSet(ACTIVITY_STORAGE_KEY, JSON.stringify(activity.slice(0, 100)));
+        renderActivity();
+        renderActivityChart();
+        renderRadarStats();
+    }
+
+    renderActivity();
+    renderFocusStats();
 
     let focusTimerId = null;
     let focusRemaining = FOCUS_WORK;
@@ -540,10 +624,18 @@ function updateFinance() {
     }
 
     function tickFocus() {
+        resetFocusStatsIfNewDay();
+        if (!focusIsBreak) {
+            focusStats.seconds += 1;
+            saveFocusStats();
+        }
         focusRemaining--;
         if (focusRemaining <= 0) {
             // Troca entre foco e pausa
             if (!focusIsBreak) {
+                focusStats.sessions += 1;
+                saveFocusStats();
+                recordActivity("Bloco de foco concluído");
                 // Foco terminou -> pausa
                 focusIsBreak = true;
                 focusRemaining = FOCUS_BREAK;
@@ -630,21 +722,83 @@ function updateFinance() {
        ============================================================ */
     const weeklyChart = document.getElementById("weeklyChart");
     const wTabs = document.querySelectorAll(".wtab");
-    const weekData = [40, 65, 55, 80, 70, 90, 60];
-    const DAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-
     function renderChart(labels, data) {
         if (!weeklyChart) return;
         weeklyChart.innerHTML = "";
+        if (!data.some((value) => value > 0)) {
+            window.NexusWidgets.renderEmptyState(weeklyChart, "Sem atividades registradas neste período.");
+            return;
+        }
         const max = Math.max(...data, 1);
-data.forEach((v, i) => {
+        data.forEach((v, i) => {
             const bar = document.createElement("div");
             bar.className = "chart-bar";
             bar.style.height = (v / max * 100) + "%";
-            bar.innerHTML = `<span class="chart-val">${v}%</span><span>${labels[i]}</span>`;
-            bar.title = `${labels[i]}: ${v}%`;
+            bar.innerHTML = `<span class="chart-val">${v}</span><span>${labels[i]}</span>`;
+            bar.title = `${labels[i]}: ${v} atividade${v === 1 ? "" : "s"}`;
             weeklyChart.appendChild(bar);
         });
+    }
+
+    function renderActivityChart() {
+        const today = new Date();
+        const activeTab = document.querySelector(".wtab--active");
+        const range = activeTab ? activeTab.dataset.range : "week";
+        const buckets = [];
+
+        if (range === "day") {
+            for (let index = 6; index >= 0; index -= 1) {
+                const start = new Date(today);
+                start.setHours(today.getHours() - index, 0, 0, 0);
+                buckets.push({
+                    label: `${String(start.getHours()).padStart(2, "0")}h`,
+                    start,
+                    end: new Date(start.getTime() + 60 * 60 * 1000),
+                    count: 0
+                });
+            }
+        } else if (range === "month") {
+            for (let index = 3; index >= 0; index -= 1) {
+                const end = new Date(today);
+                end.setHours(24, 0, 0, 0);
+                end.setDate(end.getDate() - index * 7);
+                const start = new Date(end);
+                start.setDate(start.getDate() - 7);
+                buckets.push({ label: `Sem ${4 - index}`, start, end, count: 0 });
+            }
+        } else if (range === "year") {
+            for (let index = 11; index >= 0; index -= 1) {
+                const start = new Date(today.getFullYear(), today.getMonth() - index, 1);
+                const end = new Date(today.getFullYear(), today.getMonth() - index + 1, 1);
+                buckets.push({
+                    label: start.toLocaleDateString("pt-BR", { month: "short" }),
+                    start,
+                    end,
+                    count: 0
+                });
+            }
+        } else {
+            for (let index = 6; index >= 0; index -= 1) {
+                const start = new Date(today);
+                start.setHours(0, 0, 0, 0);
+                start.setDate(start.getDate() - index);
+                const end = new Date(start);
+                end.setDate(end.getDate() + 1);
+                buckets.push({
+                    label: start.toLocaleDateString("pt-BR", { weekday: "short" }),
+                    start,
+                    end,
+                    count: 0
+                });
+            }
+        }
+
+        loadActivity().forEach((item) => {
+            const date = new Date(item.time);
+            const bucket = buckets.find((entry) => date >= entry.start && date < entry.end);
+            if (bucket) bucket.count += 1;
+        });
+        renderChart(buckets.map((bucket) => bucket.label), buckets.map((bucket) => bucket.count));
     }
 
     if (wTabs) {
@@ -652,11 +806,11 @@ data.forEach((v, i) => {
             tab.addEventListener("click", () => {
                 wTabs.forEach((t) => t.classList.remove("wtab--active"));
                 tab.classList.add("wtab--active");
-                renderChart(DAYS, weekData);
+                renderActivityChart();
             });
         });
     }
-    renderChart(DAYS, weekData);
+    renderActivityChart();
 
     /* ============================================================
        7. MÚSICA — refletir serviço configurado
@@ -718,12 +872,16 @@ data.forEach((v, i) => {
     let todoFilter = "pending";
     let todos = JSON.parse(window.NexusApi.localDataGet(TODO_STORAGE_KEY) || "[]");
     let todosApiEnabled = false;
-    const defaultTodos = [
-        { id: Date.now(), text: "Revisar projeto Nexus", done: false, createdAt: Date.now() },
-        { id: Date.now() + 1, text: "Estudar FastAPI 30min", done: false, createdAt: Date.now() },
-        { id: Date.now() + 2, text: "Treinar 1h", done: true, createdAt: Date.now() }
-    ];
-    if (!todos.length) todos = defaultTodos;
+    let dashboardDataReady = false;
+
+    function renderTaskStats() {
+        const countValue = document.getElementById("taskCountValue");
+        const countMeta = document.getElementById("taskCountMeta");
+        const pending = todos.filter((todo) => !todo.done).length;
+        if (countValue) countValue.textContent = todos.length;
+        if (countMeta) countMeta.textContent = `${pending} pendente${pending === 1 ? "" : "s"}`;
+        if (dashboardDataReady) renderRadarStats();
+    }
 
     function saveTodos() {
         window.NexusApi.localDataSet(TODO_STORAGE_KEY, JSON.stringify(todos));
@@ -779,22 +937,17 @@ data.forEach((v, i) => {
     function renderTodos() {
         if (!todoList) return;
         const visible = getVisibleTodos();
-        if (!visible.length) {
-            todoList.innerHTML = '<li class="todo-empty">Nenhuma tarefa para esta aba.</li>';
-            updateAchievements();
-            return;
-        }
-
-        todoList.innerHTML = visible.map((todo) => `
+        window.NexusWidgets.renderList(todoList, visible, (todo) => `
             <li class="${todo.done ? "is-done" : ""}" data-id="${todo.id}">
                 <label>
                     <input type="checkbox" ${todo.done ? "checked" : ""} data-id="${todo.id}" />
                     <span>${escapeHtml(todo.text)}</span>
                 </label>
                 <button type="button" class="todo-del" data-id="${todo.id}" title="Remover">🗑️</button>
-            </li>`).join("");
+            </li>`, "Nenhuma tarefa para esta aba.", "todo-empty");
 
         updateAchievements();
+        renderTaskStats();
     }
 
     // NOTA: escapeHtml ja esta definido no topo (linha ~72). A duplicata
@@ -820,6 +973,7 @@ data.forEach((v, i) => {
             todos.unshift(localTask);
             saveTodos();
             renderTodos();
+            recordActivity(`Tarefa adicionada: ${localTask.text}`);
         });
     }
 
@@ -858,6 +1012,7 @@ data.forEach((v, i) => {
             task.done = checkbox.checked;
             saveTodos();
             renderTodos();
+            recordActivity(checkbox.checked ? `Tarefa concluída: ${task.text}` : `Tarefa reaberta: ${task.text}`);
         });
 
         todoList.addEventListener("click", async (event) => {
@@ -879,6 +1034,7 @@ data.forEach((v, i) => {
             todos = todos.filter((item) => item.id !== id);
             saveTodos();
             renderTodos();
+            recordActivity("Tarefa removida");
         });
     }
 
@@ -922,21 +1078,18 @@ data.forEach((v, i) => {
     const META_CATS = ["desenvolvimento", "networking", "hobbie", "outros"];
     const META_STORAGE_KEY = "nexus_metas";
 
-    // Carrega metas salvas ou inicializa com dados de exemplo
+    // Carrega apenas metas salvas; contas novas começam sem dados de demonstração.
     function loadMetas() {
         const raw = window.NexusApi.localDataGet(META_STORAGE_KEY);
         if (raw) {
             try { return JSON.parse(raw); } catch (e) { /* ignore */ }
         }
-        return [
-            { id: Date.now() + 1, cat: "desenvolvimento", text: "Concluir projeto Nexus", prog: 80 },
-            { id: Date.now() + 2, cat: "outros", text: "Ler 2 livros", prog: 50 },
-            { id: Date.now() + 3, cat: "outros", text: "Economizar R$500", prog: 30 }
-        ];
+        return [];
     }
 
     let metas = loadMetas();
     let metasApiEnabled = false;
+    dashboardDataReady = true;
 
     function saveMetas() {
         window.NexusApi.localDataSet(META_STORAGE_KEY, JSON.stringify(metas));
@@ -1043,11 +1196,7 @@ data.forEach((v, i) => {
             const ul = catEl.querySelector(".meta-list--grouped");
             if (!ul) return;
             const items = metas.filter((m) => m.cat === cat);
-            if (items.length === 0) {
-                ul.innerHTML = `<li class="meta-empty">Nenhuma meta ainda.</li>`;
-                return;
-            }
-            ul.innerHTML = items.map((m) => `
+            window.NexusWidgets.renderList(ul, items, (m) => `
                 <li class="meta-item" data-id="${m.id}">
                     <div class="meta-item__top">
                         <span class="meta-item__text">${escapeHtml(m.text)}</span>
@@ -1058,7 +1207,51 @@ data.forEach((v, i) => {
                     </div>
                     <div class="meta-progress"><span style="width:${m.prog}%"></span></div>
                     <span class="meta-progress-val">${m.prog}%</span>
-                </li>`).join("");
+                </li>`, "Nenhuma meta ainda.", "meta-empty");
+        });
+        const progressValue = document.getElementById("goalProgressValue");
+        const progressMeta = document.getElementById("goalProgressMeta");
+        const averageProgress = metas.length
+            ? Math.round(metas.reduce((sum, meta) => sum + (Number(meta.prog) || 0), 0) / metas.length)
+            : 0;
+        if (progressValue) progressValue.textContent = `${averageProgress}%`;
+        if (progressMeta) progressMeta.textContent = metas.length
+            ? `${metas.length} meta${metas.length === 1 ? "" : "s"}`
+            : "nenhuma meta cadastrada";
+        renderRadarStats();
+    }
+
+    function renderRadarStats() {
+        const activity = loadActivity();
+        const completedTasks = todos.filter((todo) => todo.done).length;
+        const taskProgress = todos.length ? Math.round((completedTasks / todos.length) * 100) : 0;
+        const goalProgress = metas.length
+            ? Math.round(metas.reduce((sum, meta) => sum + (Number(meta.prog) || 0), 0) / metas.length)
+            : 0;
+        const completedGoals = metas.filter((meta) => Number(meta.prog) >= 100).length;
+        const goalCompletion = metas.length ? Math.round((completedGoals / metas.length) * 100) : 0;
+        const values = [
+            Math.min(100, Math.round((focusStats.sessions / FOCUS_CYCLES) * 100)),
+            taskProgress,
+            goalProgress,
+            goalCompletion,
+            Math.min(100, activity.length * 10)
+        ];
+        const vertices = [[0, -100], [88, -45], [65, 55], [-65, 55], [-88, -45]];
+        const points = values.map((value, index) => {
+            const x = 130 + vertices[index][0] * value / 100;
+            const y = 130 + vertices[index][1] * value / 100;
+            const label = document.getElementById(`radarLabel${index}`);
+            const legendValue = document.getElementById(`radarValue${index}`);
+            if (label) label.textContent = `${["Foco", "Tarefas", "Metas", "Metas concluídas", "Atividade"][index]} ${value}%`;
+            if (legendValue) legendValue.textContent = `${value}%`;
+            return `${x},${y}`;
+        });
+        const area = document.querySelector(".radar-area");
+        if (area) area.setAttribute("points", points.join(" "));
+        document.querySelectorAll(".radar-dots circle").forEach((dot, index) => {
+            if (points[index]) dot.setAttribute("cx", points[index].split(",")[0]);
+            if (points[index]) dot.setAttribute("cy", points[index].split(",")[1]);
         });
     }
 
@@ -1109,6 +1302,7 @@ data.forEach((v, i) => {
                     m.prog = prog;
                     saveMetas();
                     renderMetas();
+                    recordActivity(`Meta atualizada: ${text}`);
                     closeMetaForm();
                     await syncMetaUpdate(m);
                     return;
@@ -1119,6 +1313,7 @@ data.forEach((v, i) => {
             metas.push(meta);
             saveMetas();
             renderMetas();
+            recordActivity(`Meta criada: ${text}`);
             closeMetaForm();
             await syncMetaCreate(meta);
         });
@@ -1139,6 +1334,7 @@ data.forEach((v, i) => {
             metas = metas.filter((x) => x.id !== id);
             saveMetas();
             renderMetas();
+            recordActivity("Meta removida");
             syncMetaDelete(id);
         }
     });
