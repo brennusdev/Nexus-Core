@@ -120,6 +120,12 @@ SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
 GITHUB_WEBHOOK_SECRET = os.getenv("GITHUB_WEBHOOK_SECRET", "").strip()
 SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "").strip()
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+try:
+    ALERT_5XX_THRESHOLD = int(os.getenv("ALERT_5XX_THRESHOLD", "5"))
+except ValueError as exc:
+    raise RuntimeError("ALERT_5XX_THRESHOLD deve ser um inteiro positivo.") from exc
+if ALERT_5XX_THRESHOLD <= 0:
+    raise RuntimeError("ALERT_5XX_THRESHOLD deve ser um inteiro positivo.")
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
 try:
     SMTP_PORT = int(os.getenv("SMTP_PORT", "587").strip() or "587")
