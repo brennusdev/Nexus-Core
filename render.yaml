@@ -34,3 +34,19 @@ services:
         value: production
       - key: CORS_ORIGINS
         value: https://nexus-core-sepia.vercel.app
+      - key: ALERT_5XX_THRESHOLD
+        value: "5"
+      - key: SENTRY_DSN
+        sync: false
+      - key: SLACK_WEBHOOK_URL
+        sync: false
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_REDIRECT_URI
+        sync: false
+      - key: FRONTEND_BASE_URL
+        value: https://nexus-core-sepia.vercel.app
