@@ -99,7 +99,7 @@ Gerenciamento dos projetos em desenvolvimento, permitindo acompanhar:
 
 ### 🛠️ Project Generator
 
-O gerador oferece templates iniciais para aplicações web, SaaS/dashboards, APIs e projetos full-stack. No MVP atual, é possível criar um dashboard inicial por projeto, ativar módulos padrão, adicionar funcionalidades personalizadas, vincular uma URL de repositório existente e exportar a configuração em JSON. Projetos sincronizam com a API quando há sessão válida; o navegador mantém os dados locais como fallback e backup. A criação de repositórios GitHub ainda não está disponível.
+O gerador oferece templates iniciais para aplicações web, SaaS/dashboards, APIs e projetos full-stack. É possível criar um dashboard inicial por projeto, ativar módulos padrão, adicionar funcionalidades personalizadas, vincular uma URL de repositório existente e exportar a configuração em JSON. Projetos sincronizam com a API quando há sessão válida; o navegador mantém os dados locais como fallback e backup. Com GitHub OAuth configurado, o usuário pode conectar sua conta e criar repositórios públicos ou privados diretamente a partir de um projeto.
 
 ### 🔔 Intelligent Notifications
 
@@ -345,6 +345,8 @@ npm run test:e2e
 
 O workflow de GitHub Actions executa esses testes em pull requests e pushes.
 
+Os 16 widgets do dashboard são montados como componentes reutilizáveis `nexus-widget`, com regiões acessíveis nomeadas pelos próprios títulos. Listas usam `NexusWidgets.renderList` para padronizar a renderização e estados vazios. Os resumos de tarefas e metas refletem os dados da conta; tempo de foco e atividades recentes são registrados no armazenamento local isolado por conta e navegador, sem sincronização entre dispositivos.
+
 ---
 
 ## 🐳 Docker
@@ -356,6 +358,10 @@ docker compose up --build
 ```
 
 Isso inicia PostgreSQL e Redis e aplica `alembic upgrade head` antes de iniciar a API. Em desenvolvimento fora do Docker, aplique as migrations com `alembic upgrade head` dentro de `Backend/`. Em producao, configure `REDIS_URL`; a API recusa iniciar sem essa configuracao e o health check retorna indisponibilidade quando Redis configurado nao responde.
+
+### Monitoramento e alertas
+
+`GET /metrics` expõe métricas Prometheus por processo para contagem e duração de requisições HTTP. Configure o scraper para coletar esse endpoint e alerte no seu provedor quando houver aumento de respostas 5xx. Opcionalmente, defina `SLACK_WEBHOOK_URL` e/ou `DISCORD_WEBHOOK_URL` para receber alertas automáticos quando o limite `ALERT_5XX_THRESHOLD` (padrão: 5 respostas em 5 minutos) for atingido; os avisos têm intervalo mínimo de cinco minutos. `SENTRY_DSN` habilita captura de erros e rastreamento de 10% das transações quando configurado. Os contadores Prometheus são locais ao processo e reiniciam quando a instância é reiniciada.
 
 ## 🚀 Deploy do frontend na Vercel
 
@@ -369,7 +375,8 @@ A Vercel publica apenas o frontend. Para login e cadastro funcionarem em produç
 2. Este Blueprint usa o plano gratuito de PostgreSQL, que é temporário e pode expirar após 30 dias. Não use esse banco para guardar dados permanentes; faça upgrade para um plano persistente antes de produção.
 3. O frontend usa `https://nexus-core-api.onrender.com` como endereço padrão da API em produção, correspondente ao nome do serviço deste Blueprint. Se o Render atribuir outro domínio ou você usar um domínio próprio, atualize `productionApiUrl` em `Frontend/js/config.js` e publique novamente na Vercel. Em desenvolvimento local, o frontend usa `http://localhost:8000`.
 4. Configure `ENVIRONMENT=production`, `REDIS_URL` com a URL de uma instancia Redis e `CORS_ORIGINS` com as origens HTTPS exatas do frontend no serviço Render. `SECRET_KEY` deve ser uma chave aleatória exclusiva com pelo menos 32 caracteres; o Blueprint gera esse valor. Não copie a chave de exemplo para produção.
-5. Verifique `https://<url-do-servico-render>/health`, `/version` e `/docs`. O health deve indicar `healthy` e `database: up`; `/version` deve identificar `Nexus Core API` e `/docs` deve exibir a documentação FastAPI. Se `/version` ou `/docs` retornar 404, confira se o domínio está associado ao serviço deste repositório, com `Backend/` como diretório raiz e a branch correta; o arquivo `render.yaml` não altera a associação de um serviço Render já existente.
+5. Para criação de repositórios, configure uma GitHub OAuth App com callback `https://<dominio-da-api>/integrations/github/callback` e preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `GITHUB_REDIRECT_URI` no Render. Configure também `FRONTEND_BASE_URL` para o domínio publicado do frontend. O usuário conecta sua conta pelo Project Generator; o token OAuth é guardado cifrado e usado para criar repositórios públicos ou privados.
+6. Verifique `https://<url-do-servico-render>/health`, `/version` e `/docs`. O health deve indicar `healthy` e `database: up`; `/version` deve identificar `Nexus Core API` e `/docs` deve exibir a documentação FastAPI. Se `/version` ou `/docs` retornar 404, confira se o domínio está associado ao serviço deste repositório, com `Backend/` como diretório raiz e a branch correta; o arquivo `render.yaml` não altera a associação de um serviço Render já existente.
 
 O cadastro e o login usam `POST /auth/register` e `POST /auth/login`. O endpoint `GET /auth/me` exige `Authorization: Bearer <token>` e é usado pelo frontend para confirmar a sessão antes de abrir o dashboard, as ferramentas ou a página de música. O access token expira conforme `ACCESS_TOKEN_EXPIRE_MINUTES`; o refresh token tem validade deslizante configurada por `REFRESH_TOKEN_EXPIRE_DAYS`, é rotacionado em `POST /auth/refresh` e seu valor anterior não pode ser reutilizado. A reutilização revoga a sessão. O painel de Segurança identifica sessões pelo navegador/sistema operacional, permite revogação individual ou de todas e configura MFA por TOTP ou e-mail. MFA por e-mail exige e-mail confirmado e SMTP (`SMTP_HOST`, `SMTP_FROM`, `SMTP_PORT` e, se necessário, credenciais); os códigos expiram em 10 minutos e têm limite de tentativas. Códigos de recuperação são armazenados apenas como hashes, usados uma vez e exibidos apenas quando gerados. O servidor guarda apenas o user-agent truncado, sem coletar endereço IP. Execute os testes de autenticação a partir de `Backend/` com `python -m pytest`.
 
