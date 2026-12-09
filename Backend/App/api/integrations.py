@@ -70,28 +70,46 @@ def github_request(method: str, path: str, token: str, payload: dict | None = No
 
 @router.get("/integrations/github/config")
 def github_config() -> dict:
-    if not config.GITHUB_CLIENT_ID:
-        return {"configured": False, "authorize_url": None}
-    query = urlencode({
-        "client_id": config.GITHUB_CLIENT_ID,
-        "redirect_uri": config.GITHUB_REDIRECT_URI,
-        "scope": "repo read:user",
-    })
-    return {"configured": True, "authorize_url": f"https://github.com/login/oauth/authorize?{query}"}
+    return {
+        "configured": bool(
+            config.GITHUB_CLIENT_ID
+            and config.GITHUB_CLIENT_SECRET
+            and config.GITHUB_REDIRECT_URI
+        )
+    }
+
+
+@router.get("/integrations/github/status")
+def github_integration_status(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    connection = db.query(IntegrationConnection).filter(
+        IntegrationConnection.user_id == user.id,
+        IntegrationConnection.provider == "github",
+    ).first()
+    return {
+        "configured": bool(
+            config.GITHUB_CLIENT_ID
+            and config.GITHUB_CLIENT_SECRET
+            and config.GITHUB_REDIRECT_URI
+        ),
+        "connected": bool(connection and connection.access_token),
+    }
 
 
 @router.get("/integrations/github/authorize")
-def github_authorize(user: User = Depends(get_current_user)) -> RedirectResponse:
-    if not config.GITHUB_CLIENT_ID or not config.GITHUB_REDIRECT_URI:
+def github_authorize(user: User = Depends(get_current_user)) -> dict:
+    if not config.GITHUB_CLIENT_ID or not config.GITHUB_CLIENT_SECRET or not config.GITHUB_REDIRECT_URI:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="GitHub OAuth nao configurado.")
     state = auth_service.create_action_token(user.id, "github-oauth", expires_minutes=10)
     query = urlencode({
         "client_id": config.GITHUB_CLIENT_ID,
         "redirect_uri": config.GITHUB_REDIRECT_URI,
-        "scope": "repo read:user",
+        "scope": "repo",
         "state": state,
     })
-    return RedirectResponse(f"https://github.com/login/oauth/authorize?{query}", status_code=302)
+    return {"authorize_url": f"https://github.com/login/oauth/authorize?{query}"}
 
 
 @router.get("/integrations/github/callback")
@@ -134,7 +152,11 @@ def github_callback(code: str, state: str, db: Session = Depends(get_db)) -> Red
     connection.scopes = token_data.get("scope")
     connection.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
-    return RedirectResponse("/app.html?app=code-vault&github_connected=1", status_code=302)
+    frontend_base_url = config.FRONTEND_BASE_URL.rstrip("/") or config.CORS_ORIGINS[0]
+    return RedirectResponse(
+        f"{frontend_base_url}/app.html?app=project-generator&github_connected=1",
+        status_code=302,
+    )
 
 
 @router.post("/integrations/github/repositories")
