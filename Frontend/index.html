@@ -209,6 +209,23 @@
                 <button type="button" class="auth-form__link auth-form__link--button" id="reset-cancel">Voltar ao login</button>
             </form>
 
+            <form class="auth-form" id="password-reset-request-form" hidden novalidate>
+                <div class="form-field">
+                    <label class="form-field__label" for="reset-request-email">E-mail da conta</label>
+                    <input
+                        class="form-field__input"
+                        type="email"
+                        id="reset-request-email"
+                        name="email"
+                        autocomplete="email"
+                        required
+                    />
+                    <span class="form-field__error" id="reset-request-email-error"></span>
+                </div>
+                <button type="submit" class="btn btn--primary btn--block">Enviar instruções</button>
+                <button type="button" class="auth-form__link auth-form__link--button" id="forgot-cancel">Voltar ao login</button>
+            </form>
+
             <div class="loader" id="loader" hidden aria-hidden="true"></div>
         </section>
 
