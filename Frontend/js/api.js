@@ -462,6 +462,21 @@
         return request("/integrations/github/config");
     }
 
+    async function githubIntegrationStatus() {
+        return request("/integrations/github/status");
+    }
+
+    async function githubIntegrationAuthorizeUrl() {
+        return request("/integrations/github/authorize");
+    }
+
+    async function createGitHubRepository(payload) {
+        return request("/integrations/github/repositories", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+    }
+
     async function redisHealth() {
         return request("/integrations/redis/health");
     }
@@ -660,6 +675,9 @@
         confirmPasswordReset,
         confirmEmail,
         githubConfig,
+        githubIntegrationStatus,
+        githubIntegrationAuthorizeUrl,
+        createGitHubRepository,
         redisHealth,
         getToken,
         login,
