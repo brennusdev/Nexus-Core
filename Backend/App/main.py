@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -38,6 +39,7 @@ from App.schemas.resources import (
     TaskCreate, TaskUpdate, TaskOut, GoalCreate, GoalUpdate, GoalOut,
     NoteCreate, NoteUpdate, NoteOut, ProjectCreate, ProjectUpdate, ProjectOut,
 )
+from App.services.monitoring import prometheus_metrics, record_request, send_server_error_alert
 from App.services.redis_service import is_redis_available
 
 logger = logging.getLogger("nexus.api")
@@ -88,6 +90,11 @@ async def request_logging_middleware(request: Request, call_next):
     try:
         response = await call_next(request)
     except Exception:
+        duration = time.perf_counter() - started
+        route = request.scope.get("route")
+        path = getattr(route, "path", request.url.path)
+        if record_request(request.method, path, 500, duration):
+            asyncio.create_task(asyncio.to_thread(send_server_error_alert))
         _log_event(
             "request_failed",
             method=request.method,
@@ -96,7 +103,12 @@ async def request_logging_middleware(request: Request, call_next):
         )
         raise
 
-    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    duration = time.perf_counter() - started
+    duration_ms = round(duration * 1000, 2)
+    route = request.scope.get("route")
+    path = getattr(route, "path", request.url.path)
+    if record_request(request.method, path, response.status_code, duration):
+        asyncio.create_task(asyncio.to_thread(send_server_error_alert))
     response.headers["X-Request-ID"] = request_id
     _log_event(
         "request_completed",
@@ -107,6 +119,14 @@ async def request_logging_middleware(request: Request, call_next):
         request_id=request_id,
     )
     return response
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    return Response(
+        content=prometheus_metrics(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 # ============================================================
