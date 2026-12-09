@@ -114,41 +114,27 @@
             </section>
 
 <section class="widget widget--stat stat--green">
-                <h3 class="widget__title">🎯 Foco do Dia</h3>
-                <svg class="stat-line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Gráfico de foco do dia">
-                    <polyline class="stat-line__fill" points="0,30 20,25 40,28 60,18 80,14 100,8"></polyline>
-                    <polyline class="stat-line__stroke" points="0,30 20,25 40,28 60,18 80,14 100,8"></polyline>
-                </svg>
-                <p class="widget__value">75%</p>
+    <h3 class="widget__title">🎯 Tempo de foco hoje</h3>
+    <p class="widget__value" id="focusTimeValue">0 min</p>
+    <p class="widget__meta">tempo registrado pelo Pomodoro</p>
             </section>
 
             <section class="widget widget--stat stat--blue">
                 <h3 class="widget__title">📋 Tarefas</h3>
-                <svg class="stat-line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Gráfico de tarefas">
-                    <polyline class="stat-line__fill" points="0,32 20,28 40,30 60,22 80,16 100,12"></polyline>
-                    <polyline class="stat-line__stroke" points="0,32 20,28 40,30 60,22 80,16 100,12"></polyline>
-                </svg>
-                <p class="widget__value big">12</p>
-                <p class="widget__meta">4 pendentes</p>
+    <p class="widget__value big" id="taskCountValue">0</p>
+    <p class="widget__meta" id="taskCountMeta">0 pendentes</p>
             </section>
 
             <section class="widget widget--stat stat--purple">
-                <h3 class="widget__title">📚 Estudos</h3>
-                <svg class="stat-line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Gráfico de estudos">
-                    <polyline class="stat-line__fill" points="0,34 20,30 40,24 60,26 80,18 100,10"></polyline>
-                    <polyline class="stat-line__stroke" points="0,34 20,30 40,24 60,26 80,18 100,10"></polyline>
-                </svg>
-                <p class="widget__value big">6h 40m</p>
-                <p class="widget__meta">⏱ tempo ativo</p>
+    <h3 class="widget__title">📚 Blocos de foco</h3>
+    <p class="widget__value big" id="focusSessionsValue">0</p>
+    <p class="widget__meta">blocos de 25 min concluídos hoje</p>
             </section>
 
             <section class="widget widget--stat stat--yellow">
                 <h3 class="widget__title">🏆 Metas</h3>
-                <svg class="stat-line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Gráfico de metas">
-                    <polyline class="stat-line__fill" points="0,28 20,30 40,22 60,24 80,16 100,14"></polyline>
-                    <polyline class="stat-line__stroke" points="0,28 20,30 40,22 60,24 80,16 100,14"></polyline>
-                </svg>
-                <p class="widget__value">62%</p>
+    <p class="widget__value" id="goalProgressValue">0%</p>
+    <p class="widget__meta" id="goalProgressMeta">progresso médio</p>
             </section>
 
             <!-- Hora ao lado dos cards de estatística -->
@@ -193,36 +179,31 @@
                         </g>
 <!-- Rótulos -->
                         <g class="radar-labels">
-                            <text x="130" y="16" text-anchor="middle">Foco 90%</text>
-                            <text x="212" y="66" text-anchor="middle">Produtiv. 85%</text>
-                            <text x="205" y="205" text-anchor="middle">Disciplina 80%</text>
-                            <text x="55" y="205" text-anchor="middle">Saúde 60%</text>
-                            <text x="48" y="66" text-anchor="middle">Estudos 70%</text>
+                            <text id="radarLabel0" x="130" y="16" text-anchor="middle">Foco 0%</text>
+                            <text id="radarLabel1" x="212" y="66" text-anchor="middle">Tarefas 0%</text>
+                            <text id="radarLabel2" x="205" y="205" text-anchor="middle">Metas 0%</text>
+                            <text id="radarLabel3" x="55" y="205" text-anchor="middle">Metas concluídas 0%</text>
+                            <text id="radarLabel4" x="48" y="66" text-anchor="middle">Atividade 0%</text>
                         </g>
 </svg>
                 </div>
                 <!-- Legenda interativa dos indicadores -->
                 <div class="radar-legend" id="radarLegend">
-                    <div class="radar-legend__item" data-ind="0"><span class="rl-dot rl-dot--foco"></span>Foco <strong>90%</strong></div>
-                    <div class="radar-legend__item" data-ind="1"><span class="rl-dot rl-dot--prod"></span>Produtividade <strong>85%</strong></div>
-                    <div class="radar-legend__item" data-ind="2"><span class="rl-dot rl-dot--disc"></span>Disciplina <strong>80%</strong></div>
-                    <div class="radar-legend__item" data-ind="3"><span class="rl-dot rl-dot--saude"></span>Saúde <strong>60%</strong></div>
-                    <div class="radar-legend__item" data-ind="4"><span class="rl-dot rl-dot--est"></span>Estudos <strong>70%</strong></div>
+                    <div class="radar-legend__item" data-ind="0"><span class="rl-dot rl-dot--foco"></span>Foco <strong id="radarValue0">0%</strong></div>
+                    <div class="radar-legend__item" data-ind="1"><span class="rl-dot rl-dot--prod"></span>Tarefas concluídas <strong id="radarValue1">0%</strong></div>
+                    <div class="radar-legend__item" data-ind="2"><span class="rl-dot rl-dot--disc"></span>Progresso das metas <strong id="radarValue2">0%</strong></div>
+                    <div class="radar-legend__item" data-ind="3"><span class="rl-dot rl-dot--saude"></span>Metas concluídas <strong id="radarValue3">0%</strong></div>
+                    <div class="radar-legend__item" data-ind="4"><span class="rl-dot rl-dot--est"></span>Atividade recente <strong id="radarValue4">0%</strong></div>
                 </div>
             </section>
 
             <section class="widget widget--activity">
                 <h3 class="widget__title">🕓 Atividade Recente</h3>
-                <ul class="activity-list">
-                    <li class="activity-item"><span class="a-dot a-dot--blue"></span><div><p>Concluiu a tarefa "Revisar projeto"</p><time>há 5 min</time></div></li>
-                    <li class="activity-item"><span class="a-dot a-dot--green"></span><div><p>Estudou FastAPI por 30 min</p><time>há 1h</time></div></li>
-                    <li class="activity-item"><span class="a-dot a-dot--purple"></span><div><p>Nova meta criada</p><time>há 3h</time></div></li>
-                    <li class="activity-item"><span class="a-dot a-dot--orange"></span><div><p>Fatura paga</p><time>ontem</time></div></li>
-                </ul>
+                <ul class="activity-list" id="recentActivityList"></ul>
             </section>
 
             <section class="widget widget--weekly">
-                <h3 class="widget__title">📈 Progresso Semanal</h3>
+                <h3 class="widget__title">📈 Atividade Registrada</h3>
                 <div class="weekly-tabs">
                     <button class="wtab" data-range="day">Dia</button>
                     <button class="wtab wtab--active" data-range="week">Semana</button>
@@ -330,17 +311,17 @@
                 </header>
 <div class="finance-cards">
                     <div class="f-card f-card--in">Receitas
-                        <div class="f-edit"><span>R$</span><input type="number" id="finIn" value="4200" min="0" step="0.01" /></div>
+                        <div class="f-edit"><span>R$</span><input type="number" id="finIn" value="0" min="0" step="0.01" /></div>
                     </div>
                     <div class="f-card f-card--out">Despesas
-                        <div class="f-edit"><span>R$</span><input type="number" id="finOut" value="2800" min="0" step="0.01" /></div>
+                        <div class="f-edit"><span>R$</span><input type="number" id="finOut" value="0" min="0" step="0.01" /></div>
                     </div>
                     <div class="f-card f-card--inv">Invest.
-                        <div class="f-edit"><span>R$</span><input type="number" id="finInv" value="600" min="0" step="0.01" /></div>
+                        <div class="f-edit"><span>R$</span><input type="number" id="finInv" value="0" min="0" step="0.01" /></div>
                     </div>
 </div>
                 <div class="finance-bottom">
-                    <div class="f-card f-card--bal" id="finBalCard">Saldo <strong id="finBal">R$2.000</strong></div>
+                    <div class="f-card f-card--bal" id="finBalCard">Saldo <strong id="finBal">R$0,00</strong></div>
                     <div class="finance-chart-wrap">
                         <div class="finance-donut" id="financeDonut">
                             <svg viewBox="0 0 42 42" aria-label="Gráfico financeiro">
@@ -538,6 +519,7 @@
     <script src="js/config.js?v=20261204" defer></script>
     <script src="js/api.js?v=20261204" defer></script>
     <script src="js/auth.js" defer></script>
+    <script src="js/widget-components.js" defer></script>
     <script src="js/dashboard.js" defer></script>
 </body>
 </html>
