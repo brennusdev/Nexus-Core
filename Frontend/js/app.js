@@ -226,25 +226,69 @@
     });
 
     const forgotPasswordLink = document.getElementById("forgotPasswordLink");
+    const passwordResetRequestForm = document.getElementById("password-reset-request-form");
+    const forgotCancel = document.getElementById("forgot-cancel");
+
+    function showLoginForm() {
+        if (passwordResetRequestForm) passwordResetRequestForm.hidden = true;
+        if (passwordResetForm) passwordResetForm.hidden = true;
+        if (authTabs) authTabs.hidden = false;
+        if (cardTitle) cardTitle.textContent = defaultTitle;
+        if (cardSubtitle) cardSubtitle.textContent = defaultSubtitle;
+        setAuthStatus("", false);
+        activateTab("login");
+    }
+
     if (forgotPasswordLink) {
-        forgotPasswordLink.addEventListener("click", async (event) => {
+        forgotPasswordLink.addEventListener("click", (event) => {
             event.preventDefault();
-            const emailInput = document.getElementById("login-email");
-            const email = emailInput ? emailInput.value.trim() : "";
-            if (!email) {
-                if (emailInput) emailInput.focus();
-                setError(document.getElementById("panel-login"), "email", "Informe seu e-mail para solicitar a recuperação.");
-                return;
-            }
-            try {
-                await window.NexusApi.requestPasswordReset(email);
-                setError(document.getElementById("panel-login"), "email", "");
-                setAuthStatus("Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.", true);
-            } catch (err) {
-                setAuthStatus("Não foi possível solicitar a recuperação agora. Tente novamente.", false);
-            }
+            const loginEmail = document.getElementById("login-email");
+            const requestEmail = document.getElementById("reset-request-email");
+            if (requestEmail && loginEmail) requestEmail.value = loginEmail.value.trim();
+            if (authTabs) authTabs.hidden = true;
+            Object.values(forms).forEach((form) => { if (form) form.hidden = true; });
+            if (passwordResetRequestForm) passwordResetRequestForm.hidden = false;
+            if (cardTitle) cardTitle.textContent = "Recuperar senha";
+            if (cardSubtitle) cardSubtitle.textContent = "Enviaremos um link para o e-mail da sua conta.";
+            setAuthStatus("", false);
+            if (requestEmail) requestEmail.focus();
         });
     }
+
+    if (passwordResetRequestForm) {
+        passwordResetRequestForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const emailInput = document.getElementById("reset-request-email");
+            const emailError = document.getElementById("reset-request-email-error");
+            const email = emailInput.value.trim();
+            emailError.textContent = emailRe.test(email) ? "" : "Informe um e-mail válido.";
+            if (emailError.textContent) return;
+
+            loader.hidden = false;
+            passwordResetRequestForm.querySelectorAll("input, button").forEach((element) => {
+                element.disabled = true;
+            });
+            try {
+                await window.NexusApi.requestPasswordReset(email);
+                setAuthStatus("Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.", true);
+            } catch (error) {
+                console.error("Falha ao solicitar recuperação de senha.", error);
+                setAuthStatus("Não foi possível solicitar a recuperação agora. Tente novamente.", false);
+            } finally {
+                loader.hidden = true;
+                passwordResetRequestForm.querySelectorAll("input, button").forEach((element) => {
+                    element.disabled = false;
+                });
+            }
+        });
+
+        passwordResetRequestForm.addEventListener("input", () => {
+            const emailError = document.getElementById("reset-request-email-error");
+            if (emailError) emailError.textContent = "";
+        });
+    }
+
+    if (forgotCancel) forgotCancel.addEventListener("click", showLoginForm);
 
     const actionParams = new URLSearchParams(window.location.search);
     const passwordReset = actionParams.get("password_reset");
@@ -258,12 +302,7 @@
     }
 
     function returnToLogin() {
-        if (passwordResetForm) passwordResetForm.hidden = true;
-        if (authTabs) authTabs.hidden = false;
-        if (cardTitle) cardTitle.textContent = defaultTitle;
-        if (cardSubtitle) cardSubtitle.textContent = defaultSubtitle;
-        setAuthStatus("", false);
-        activateTab("login");
+        showLoginForm();
         clearPasswordResetParam();
     }
 
@@ -284,9 +323,17 @@
             const confirmError = document.getElementById("reset-password-confirm-error");
             const newPassword = passwordInput.value;
             const confirmation = confirmInput.value;
-            passwordError.textContent = newPassword.length < 6
-                ? "A senha deve ter pelo menos 6 caracteres."
-                : "";
+            passwordError.textContent = newPassword.length < 12
+                ? "A senha deve ter pelo menos 12 caracteres."
+                : !/[A-Z]/.test(newPassword)
+                    ? "A senha deve conter uma letra maiúscula."
+                    : !/[a-z]/.test(newPassword)
+                        ? "A senha deve conter uma letra minúscula."
+                        : !/\d/.test(newPassword)
+                            ? "A senha deve conter um número."
+                            : !/[!@#$%^&*(),.?":{}|<>_\-+=]/.test(newPassword)
+                                ? "A senha deve conter um caractere especial."
+                                : "";
             confirmError.textContent = confirmation !== newPassword
                 ? "As senhas não coincidem."
                 : "";
@@ -332,8 +379,8 @@
     const emailConfirmation = actionParams.get("email_confirmation");
     if (emailConfirmation) {
         window.NexusApi.confirmEmail(emailConfirmation)
-            .then(() => window.alert("E-mail confirmado com sucesso."))
-            .catch((error) => window.alert(`Não foi possível confirmar o e-mail: ${error.message}`));
+            .then(() => setAuthStatus("E-mail confirmado com sucesso.", true))
+            .catch((error) => setAuthStatus(`Não foi possível confirmar o e-mail: ${error.message}`, false));
     }
 /* --- Tema (4 fundos: claro, escuro, clássico, cyberpunk) --- */
     const themeToggle = document.getElementById("themeToggle");
