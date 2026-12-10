@@ -290,7 +290,11 @@ def music_callback(code: str, state: str, db: Session = Depends(get_db)) -> Redi
     )
     connection.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
-    return RedirectResponse("/music.html?spotify_connected=1", status_code=302)
+    frontend_base_url = config.FRONTEND_BASE_URL.rstrip("/") or config.CORS_ORIGINS[0]
+    return RedirectResponse(
+        f"{frontend_base_url}/music.html?spotify_connected=1",
+        status_code=302,
+    )
 
 
 @router.delete("/integrations/music")
