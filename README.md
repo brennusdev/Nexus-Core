@@ -378,6 +378,19 @@ A Vercel publica apenas o frontend. Para login e cadastro funcionarem em produç
 5. Para criação de repositórios, configure uma GitHub OAuth App com callback `https://<dominio-da-api>/integrations/github/callback` e preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `GITHUB_REDIRECT_URI` no Render. Configure também `FRONTEND_BASE_URL` para o domínio publicado do frontend. O usuário conecta sua conta pelo Project Generator; o token OAuth é guardado cifrado e usado para criar repositórios públicos ou privados.
 6. Verifique `https://<url-do-servico-render>/health`, `/version` e `/docs`. O health deve indicar `healthy` e `database: up`; `/version` deve identificar `Nexus Core API` e `/docs` deve exibir a documentação FastAPI. Se `/version` ou `/docs` retornar 404, confira se o domínio está associado ao serviço deste repositório, com `Backend/` como diretório raiz e a branch correta; o arquivo `render.yaml` não altera a associação de um serviço Render já existente.
 
+### Variáveis externas do Render
+
+O Blueprint já declara as variáveis para SMTP, Spotify, IA e observabilidade. Configure os valores secretos diretamente no painel do Render, sem gravá-los no repositório:
+
+- GitHub: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI`.
+- Spotify: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`.
+- E-mail: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `EMAIL_CONFIRM_URL` e `PASSWORD_RESET_URL`.
+- IA: `AI_API_KEY`, `AI_API_URL` e `AI_MODEL`.
+- Redis: `REDIS_URL`.
+- Alertas: `SLACK_WEBHOOK_URL`, `DISCORD_WEBHOOK_URL`, `SENTRY_DSN` e `ALERT_5XX_THRESHOLD`.
+
+Para Spotify, registre como redirect OAuth no painel do Spotify exatamente a URL configurada em `SPOTIFY_REDIRECT_URI`. O callback da API retornará ao frontend usando `FRONTEND_BASE_URL`.
+
 O cadastro e o login usam `POST /auth/register` e `POST /auth/login`. O endpoint `GET /auth/me` exige `Authorization: Bearer <token>` e é usado pelo frontend para confirmar a sessão antes de abrir o dashboard, as ferramentas ou a página de música. O access token expira conforme `ACCESS_TOKEN_EXPIRE_MINUTES`; o refresh token tem validade deslizante configurada por `REFRESH_TOKEN_EXPIRE_DAYS`, é rotacionado em `POST /auth/refresh` e seu valor anterior não pode ser reutilizado. A reutilização revoga a sessão. O painel de Segurança identifica sessões pelo navegador/sistema operacional, permite revogação individual ou de todas e configura MFA por TOTP ou e-mail. MFA por e-mail exige e-mail confirmado e SMTP (`SMTP_HOST`, `SMTP_FROM`, `SMTP_PORT` e, se necessário, credenciais); os códigos expiram em 10 minutos e têm limite de tentativas. Códigos de recuperação são armazenados apenas como hashes, usados uma vez e exibidos apenas quando gerados. O servidor guarda apenas o user-agent truncado, sem coletar endereço IP. Execute os testes de autenticação a partir de `Backend/` com `python -m pytest`.
 
 Os dados locais do navegador são armazenados em espaços separados pelo ID estável da conta, em vez do nome de exibição. Ao entrar, se houver dados antigos sem titularidade confiável, a interface pede confirmação antes de movê-los para a conta atual; essa etapa apenas os isola no navegador, não os envia ao servidor. Tarefas, metas, notas e projetos possuem endpoints autenticados em `/tasks`, `/goals`, `/notes` e `/projects`; os registros são isolados por `user_id`. Na primeira sincronização, a interface também pede confirmação antes de importar esses dados. Cada conjunto pode importar até 1.000 registros e 2 MiB por chamada; o servidor valida todos e registra a chave de importação na mesma transação para que uma repetição não duplique os dados. O backup local não é apagado. Falhas de sincronização são exibidas na interface e os dados locais são preservados.
