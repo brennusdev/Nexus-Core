@@ -50,3 +50,29 @@ services:
         sync: false
       - key: FRONTEND_BASE_URL
         value: https://nexus-core-sepia.vercel.app
+      - key: EMAIL_CONFIRM_URL
+        value: https://nexus-core-sepia.vercel.app/app.html
+      - key: PASSWORD_RESET_URL
+        value: https://nexus-core-sepia.vercel.app/index.html
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false
+      - key: SPOTIFY_REDIRECT_URI
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_API_URL
+        sync: false
+      - key: AI_MODEL
+        value: gpt-4o-mini
