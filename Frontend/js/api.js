@@ -481,6 +481,13 @@
         return request("/integrations/redis/health");
     }
 
+    async function aiChat(message) {
+        return request("/ai/chat", {
+            method: "POST",
+            body: JSON.stringify({ message })
+        });
+    }
+
     async function resourceList(resource) {
         return request(`/${resource}`);
     }
@@ -678,6 +685,7 @@
         githubIntegrationStatus,
         githubIntegrationAuthorizeUrl,
         createGitHubRepository,
+        aiChat,
         redisHealth,
         getToken,
         login,
