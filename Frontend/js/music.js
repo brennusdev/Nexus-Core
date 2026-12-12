@@ -30,12 +30,13 @@
 
     const options = document.querySelectorAll(".service-option");
     const saveBtn = document.getElementById("saveMusicConfig");
+    const statusEl = document.getElementById("musicConfigStatus");
 
     // Serviço salvo anteriormente
     let selected = window.NexusApi.localDataGet("nexus_music_service") || "spotify";
 
     if (new URLSearchParams(window.location.search).get("spotify_connected") === "1") {
-        alert("Conta do Spotify vinculada com sucesso.");
+        if (statusEl) statusEl.textContent = "Conta do Spotify vinculada com sucesso.";
     }
 
     function render() {
@@ -64,21 +65,21 @@
                 try {
                     const music = await window.NexusApi.musicConfig();
                     if (!music.configured) {
-                        alert("Spotify OAuth ainda não está configurado pelo administrador.");
+                        if (statusEl) statusEl.textContent = "Spotify OAuth ainda não está configurado pelo administrador.";
                         return;
                     }
                     const authorization = await window.NexusApi.musicAuthorize();
                     window.location.assign(authorization.authorize_url);
                     return;
                 } catch (error) {
-                    alert(`Não foi possível iniciar o vínculo com Spotify: ${error.message}`);
+                    if (statusEl) statusEl.textContent = `Não foi possível iniciar o vínculo com Spotify: ${error.message}`;
                     return;
                 }
             }
 
             // Atualiza o player do dashboard (se existir)
             const mpTitle = window.NexusApi.localDataGet("nexus_music_name");
-            alert(`Serviço definido: ${mpTitle || serviceNames[selected]} ✓`);
+            if (statusEl) statusEl.textContent = `Serviço definido: ${mpTitle || serviceNames[selected]}.`;
             window.location.href = "dashboard.html";
         });
     }
