@@ -169,17 +169,32 @@
         return "Estou aqui para apoiar sua rotina. Adicione tarefas e metas no Dashboard e eu poderei analisar seu progresso. Experimente perguntar: 'Como estou?' ou 'Minhas tarefas'.";
     }
 
-    function sendAssistantPrompt(prompt) {
+    async function sendAssistantPrompt(prompt) {
         const value = prompt.trim();
         if (!value) return;
         assistantConversation.push({ role: "user", text: value });
         saveAssistantConversation();
         renderAssistantMessages();
-        window.setTimeout(() => {
+
+        if (window.NexusApi && window.NexusApi.getToken() && window.NexusApi.aiChat) {
+            try {
+                const contextualPrompt = `${value}\n\nContexto local disponível: tarefas e metas do usuário. Use respostas objetivas e práticas.`;
+                const response = await window.NexusApi.aiChat(contextualPrompt);
+                const aiText = response && typeof response.message === "string" && response.message.trim()
+                    ? response.message.trim()
+                    : answerAssistant(value);
+                assistantConversation.push({ role: "bot", text: aiText });
+            } catch (error) {
+                assistantConversation.push({
+                    role: "bot",
+                    text: `${answerAssistant(value)}\n\nA IA externa está indisponível: ${error.message}`
+                });
+            }
+        } else {
             assistantConversation.push({ role: "bot", text: answerAssistant(value) });
-            saveAssistantConversation();
-            renderAssistantMessages();
-        }, 220);
+        }
+        saveAssistantConversation();
+        renderAssistantMessages();
     }
 
     if (assistantToggle) {
