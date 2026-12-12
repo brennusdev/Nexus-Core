@@ -41,6 +41,14 @@ test.beforeEach(async ({ page }) => {
         const request = route.request();
         const pathname = new URL(request.url()).pathname;
 
+        if (pathname === "/ai/chat" && request.method() === "POST") {
+            await route.fulfill({
+                contentType: "application/json",
+                body: JSON.stringify({ message: "Resposta da IA configurada pelo Nexus Core." })
+            });
+            return;
+        }
+
         if (pathname === "/auth/login" && request.method() === "POST") {
             const credentials = request.postDataJSON();
             if (credentials.email !== user.email || credentials.password !== "senha-segura-123") {
@@ -133,6 +141,27 @@ test.beforeEach(async ({ page }) => {
                     html_url: `https://github.com/pessoa/${repository.name}`,
                     clone_url: `https://github.com/pessoa/${repository.name}.git`
                 })
+            });
+            return;
+        }
+
+        if (pathname === "/integrations/music/config" && request.method() === "GET") {
+            await route.fulfill({
+                contentType: "application/json",
+                body: JSON.stringify({
+                    provider: "spotify",
+                    configured: true,
+                    connected: false,
+                    authorize_url: "/integrations/music/authorize"
+                })
+            });
+            return;
+        }
+
+        if (pathname === "/integrations/music/authorize" && request.method() === "GET") {
+            await route.fulfill({
+                contentType: "application/json",
+                body: JSON.stringify({ authorize_url: "https://accounts.spotify.com/authorize?state=mock" })
             });
             return;
         }
@@ -233,6 +262,29 @@ test("login opens the dashboard with the authenticated user", async ({ page }) =
     await expect(page.locator("nexus-widget.widget")).toHaveCount(16);
     await expect(page.getByRole("region", { name: /Tarefas & Conquistas/ })).toBeVisible();
     await expect(page.locator(".meta-empty").first()).toHaveAttribute("role", "status");
+});
+
+test("dashboard assistant uses the configured AI API", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill(user.email);
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+
+    await expect(page).toHaveURL(/dashboard\.html$/);
+    await page.locator("#assistantToggle").click();
+    await page.locator("#assistantInput").fill("Analise minha semana");
+    await page.locator("#assistantForm").evaluate((form) => form.requestSubmit());
+    await expect(page.locator("#assistantMessages")).toContainText("Resposta da IA configurada pelo Nexus Core.");
+});
+
+test("music page reports Spotify OAuth configuration in the interface", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill(user.email);
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+    await expect(page).toHaveURL(/dashboard\.html$/);
+    await page.goto("/music.html?spotify_connected=1");
+    await expect(page.locator("#musicConfigStatus")).toHaveText("Conta do Spotify vinculada com sucesso.");
 });
 
 test("dashboard summaries use account data instead of sample metrics", async ({ page }) => {
