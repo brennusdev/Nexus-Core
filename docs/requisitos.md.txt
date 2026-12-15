@@ -75,3 +75,23 @@ Cobertura mínima de testes.
 
 RNF009
 Execução em Docker.
+
+---
+
+# Estado atual dos requisitos
+
+- RF001 a RF006: implementação parcial ou completa nas interfaces e API.
+- RF007 a RF008: existe geração de indicadores e gráficos no dashboard.
+- RF009: controle Pomodoro implementado.
+- RF010: existe calendário no dashboard; não há gerenciamento completo de eventos.
+- RF011: central de notificações e alertas locais implementados.
+- RF012: relatórios completos ainda não foram implementados.
+- RF013: evolução diária registrada em partes do dashboard e Life OS.
+- RF014: personalização parcial do painel.
+- RF015: insights locais e assistente baseado em regras existem; integração de IA real ainda está pendente.
+
+- RNF001: requisito de resposta inferior a 2 segundos ainda não possui medição automatizada.
+- RNF002 a RNF006: implementados.
+- RNF007: documentação em atualização.
+- RNF008: existem testes E2E e unitários, mas a cobertura mínima ainda não está formalizada.
+- RNF009: Docker e Docker Compose estão disponíveis.
