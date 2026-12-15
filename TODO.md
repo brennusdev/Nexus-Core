@@ -1,23 +1,36 @@
-# TODO — Implementação das melhorias solicitadas
+# TODO — Próximas melhorias
 
-## Objetivos
-1. 📊 **Visão Geral**: legibilidade + encaixe com o gráfico radar (legenda interativa + contraste dos rótulos).
-2. 🎯 **Meta do Mês**: CRUD (adicionar, editar, remover) com categorias demarcadas (Desenvolvimento Pessoal, Networking, Hobbie, Outros) e persistência em localStorage.
-3. 🧠 **Second Brain**: nova aba navegável com Painel de Insights IA (resumo diário, recomendações, tendências, alertas) e Notas.
+## Concluído
 
-## Etapas
-- [x] **Passo 1**: Editar `Frontend/dashboard.html`
-  - Legenda interativa no widget de Visão Geral: implementada.
-  - Widget Meta do Mês (categorias + CRUD): implementado.
-- [x] **Passo 2**: Editar `Frontend/dashboard.css`
-  - Estilos da legenda, rótulos do radar com contraste, e componentes do Meta do Mês: implementados.
-- [x] **Passo 3**: Editar `Frontend/js/dashboard.js`
-  - Lógica de legenda da Visão Geral: implementada.
-  - Lógica CRUD das metas com localStorage: implementada.
-  - Assistente contextualizado com dados reais do usuário (tarefas, metas): implementado.
-- [x] **Passo 4**: Editar `Frontend/app.html`
-  - Renderizador do módulo `second-brain` com abas (Painel de Insights IA + Notas): implementado.
-  - Insights gerados a partir dos dados reais do localStorage (tarefas, metas, notas): implementado.
-  - Correção do botão "fixar nota" no Second Brain: implementada.
-  - `APP_META` do second-brain atualizado.
-- [x] **Passo 5**: Validar sintaxe/balanceamento e testar.
+- [x] Legenda interativa no widget Visão Geral.
+- [x] Contraste dos rótulos do gráfico radar.
+- [x] CRUD de metas do mês com categorias e persistência em localStorage.
+- [x] Assistente contextualizado com tarefas e metas reais.
+- [x] Módulo Second Brain navegável com abas de Insights e Notas.
+- [x] Insights locais para resumo diário, recomendações, tendências e alertas.
+- [x] Correção do botão "fixar nota" no Second Brain.
+- [x] Modo foco com Pomodoro no dashboard.
+- [x] Central de notificações.
+- [x] Life OS com check-ins e sugestões locais.
+- [x] Workflows de CI para frontend e backend.
+
+## Próximas atualizações
+
+- [x] Implementar Command Palette e o atalho `Ctrl + K`.
+- [ ] Completar Timeline e histórico cronológico das atividades.
+- [ ] Expandir o Achievement System com conquistas e desbloqueios.
+- [ ] Conectar Nexus Assistant e AI Insights a um provedor real de IA.
+- [ ] Implementar análise preditiva.
+- [ ] Criar Health Center no frontend.
+- [ ] Completar dashboards externos de monitoramento.
+- [ ] Otimizar chamadas e renderizações do frontend.
+- [ ] Adicionar testes de dashboard, Second Brain, Life OS, Pomodoro e sincronização.
+- [ ] Organizar `docs/` em documentação técnica por arquitetura, API, banco, configuração e deploy.
+
+## Segurança e produção
+
+- [ ] Revogar e rotacionar a chave anteriormente exposta no OmniRoute.
+- [ ] Validar configurações reais de GitHub e Spotify OAuth.
+- [ ] Validar SMTP e MFA por e-mail.
+- [ ] Confirmar Redis, CORS, JWT e PostgreSQL persistente em produção.
+- [ ] Validar `/health`, `/version` e `/docs` no ambiente publicado.
