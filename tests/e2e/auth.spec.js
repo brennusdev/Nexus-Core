@@ -287,6 +287,20 @@ test("music page reports Spotify OAuth configuration in the interface", async ({
     await expect(page.locator("#musicConfigStatus")).toHaveText("Conta do Spotify vinculada com sucesso.");
 });
 
+test("command palette opens and navigates to a module", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill(user.email);
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+    await expect(page).toHaveURL(/dashboard\.html$/);
+
+    await page.locator("#commandPaletteTrigger").click();
+    await expect(page.locator("#commandPalette")).toBeVisible();
+    await page.locator("#commandPaletteInput").fill("second brain");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/app\.html\?app=second-brain$/);
+});
+
 test("dashboard summaries use account data instead of sample metrics", async ({ page }) => {
     await page.goto("/index.html");
     await page.locator("#login-email").fill(user.email);
