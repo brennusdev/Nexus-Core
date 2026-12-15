@@ -436,26 +436,26 @@ Incluindo:
 
 ### Phase 2 — Productivity
 
-* [ ] Command Palette
-* [ ] Focus Mode
-* [ ] Timeline
-* [ ] Sistema de notificações
-* [ ] Achievement System
+* [x] Command Palette
+* [x] Focus Mode
+* [~] Timeline e atividade recente
+* [x] Sistema de notificações
+* [~] Achievement System básico
 
 ### Phase 3 — Intelligence
 
-* [ ] AI Insights
-* [ ] Nexus Assistant
-* [ ] Recomendações personalizadas
+* [~] AI Insights locais no Second Brain
+* [~] Nexus Assistant baseado em contexto e regras
+* [~] Recomendações personalizadas
 * [ ] Análise preditiva
 
 ### Phase 4 — Engineering
 
-* [ ] Testes automatizados
-* [ ] CI/CD
-* [ ] Observabilidade
+* [x] Testes E2E e unitários de autenticação e recursos
+* [x] CI/CD para frontend e backend
+* [~] Observabilidade
 * [ ] Health Center
-* [ ] Monitoramento
+* [~] Monitoramento externo
 * [ ] Otimização de performance
 
 ### Phase 5 — Scale
@@ -465,6 +465,17 @@ Incluindo:
 * [ ] Processamento assíncrono
 * [ ] Filas
 * [ ] Microsserviços quando necessário
+
+> Legenda: `[x]` concluído, `[~]` implementação parcial e `[ ]` pendente.
+
+### Próximas atualizações prioritárias
+
+1. Implementar Command Palette com o atalho `Ctrl + K`.
+2. Expandir Timeline e regras de desbloqueio do Achievement System.
+3. Conectar AI Insights e Nexus Assistant a um provedor de IA real.
+4. Completar o Health Center e os painéis externos de observabilidade.
+5. Adicionar testes de dashboard, Second Brain, Life OS, Focus Mode e sincronização.
+6. Criar documentação técnica em `docs/` para arquitetura, API, banco e configuração.
 
 ---
 
