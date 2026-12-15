@@ -669,7 +669,7 @@
         <header class="topbar">
             <button class="topbar__toggle" id="sidebarToggle" aria-label="Alternar menu">☰</button>
             <div class="topbar__search">
-                <input type="text" placeholder="Buscar no Nexus Core…" aria-label="Buscar" />
+                <input type="text" id="commandPaletteTrigger" placeholder="Buscar no Nexus Core…  Ctrl K" aria-label="Abrir Command Palette" autocomplete="off" />
             </div>
             <div class="topbar__actions">
                 <button class="icon-btn" id="themeToggle" title="Alternar tema">🌙</button>
@@ -736,6 +736,7 @@
     <script src="js/auth.js" defer></script>
     <script src="js/dashboard.js" defer></script>
     <script src="js/project-generator.js"></script>
+    <script src="js/command-palette.js" defer></script>
     <script>
         (function () {
             "use strict";
