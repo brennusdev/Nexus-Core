@@ -488,6 +488,14 @@
         });
     }
 
+    async function healthStatus() {
+        return request("/health");
+    }
+
+    async function versionInfo() {
+        return request("/version");
+    }
+
     async function resourceList(resource) {
         return request(`/${resource}`);
     }
@@ -687,6 +695,8 @@
         createGitHubRepository,
         aiChat,
         redisHealth,
+        healthStatus,
+        versionInfo,
         getToken,
         login,
         register,
