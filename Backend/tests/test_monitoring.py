@@ -20,6 +20,16 @@ def test_metrics_endpoint_exports_request_counts_and_durations():
     assert "# TYPE nexus_http_request_duration_seconds_count counter" in response.text
 
 
+def test_api_adds_security_headers_and_request_id():
+    with TestClient(app) as client:
+        response = client.get("/health", headers={"X-Request-ID": "test-request-id"})
+
+    assert response.headers["X-Request-ID"] == "test-request-id"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
 def test_server_error_alert_threshold_is_rate_limited(monkeypatch):
     current_time = [1_000.0]
     monkeypatch.setattr(monitoring, "_recent_server_errors", deque())
