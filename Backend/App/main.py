@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from App.core.config import ALGORITHM, CORS_ORIGINS, ENVIRONMENT, REDIS_URL
@@ -66,6 +67,7 @@ app = FastAPI(
     description="Backend oficial do Nexus Core",
     version="1.1.0",
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # ============================================================
 # CORS - OBRIGATORIO para o frontend chamar a API no navegador
@@ -110,6 +112,9 @@ async def request_logging_middleware(request: Request, call_next):
     if record_request(request.method, path, response.status_code, duration):
         asyncio.create_task(asyncio.to_thread(send_server_error_alert))
     response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     _log_event(
         "request_completed",
         method=request.method,
