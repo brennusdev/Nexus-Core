@@ -17,15 +17,15 @@
 ## Próximas atualizações
 
 - [x] Implementar Command Palette e o atalho `Ctrl + K`.
-- [ ] Completar Timeline e histórico cronológico das atividades.
-- [ ] Expandir o Achievement System com conquistas e desbloqueios.
-- [ ] Conectar Nexus Assistant e AI Insights a um provedor real de IA.
-- [ ] Implementar análise preditiva.
-- [ ] Criar Health Center no frontend.
-- [ ] Completar dashboards externos de monitoramento.
-- [ ] Otimizar chamadas e renderizações do frontend.
-- [ ] Adicionar testes de dashboard, Second Brain, Life OS, Pomodoro e sincronização.
-- [ ] Organizar `docs/` em documentação técnica por arquitetura, API, banco, configuração e deploy.
+- [x] Completar Timeline e histórico cronológico das atividades.
+- [x] Expandir o Achievement System com conquistas e desbloqueios.
+- [x] Conectar Nexus Assistant e AI Insights a um provedor real de IA.
+- [x] Implementar análise preditiva local.
+- [x] Criar Health Center no frontend.
+- [x] Completar configuração local de Prometheus e Grafana.
+- [x] Otimizar respostas da API com compressão e headers seguros.
+- [~] Adicionar testes de dashboard, Second Brain, Life OS, Pomodoro e sincronização.
+- [x] Organizar `docs/` em documentação técnica por arquitetura, API, banco, configuração e deploy.
 
 ## Segurança e produção
 
