@@ -937,13 +937,47 @@ function updateFinance() {
     function updateAchievements() {
         const completed = todos.filter((todo) => todo.done).length;
         const pending = todos.filter((todo) => !todo.done).length;
-        const streak = Math.min(7, completed + 1);
-        const goals = Math.min(10, completed);
+        let goalsList = [];
+        let activity = [];
+        try { goalsList = JSON.parse(window.NexusApi.localDataGet("nexus_metas") || "[]"); } catch (_) {}
+        try { activity = JSON.parse(window.NexusApi.localDataGet(ACTIVITY_STORAGE_KEY) || "[]"); } catch (_) {}
+        const activityDays = new Set(activity
+            .map((item) => new Date(item.time))
+            .filter((date) => !Number.isNaN(date.getTime()))
+            .map((date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`));
+        let streak = 0;
+        const cursor = new Date();
+        while (activityDays.has(`${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`)) {
+            streak++;
+            cursor.setDate(cursor.getDate() - 1);
+        }
+        const goals = goalsList.filter((goal) => Number(goal.prog || 0) >= 100).length;
         const evolution = Math.min(100, Math.round((completed / Math.max(1, todos.length)) * 100));
 
         if (streakValue) streakValue.textContent = streak;
         if (goalsValue) goalsValue.textContent = goals;
         if (evolutionValue) evolutionValue.textContent = `${evolution}%`;
+
+        const badges = [
+            completed >= 1,
+            completed >= 5,
+            streak >= 7,
+            goals >= 1,
+            todos.length >= 10,
+            activity.length >= 25
+        ].filter(Boolean).length;
+        const achievementBadges = document.getElementById("achievementBadges");
+        if (achievementBadges) {
+            achievementBadges.querySelector(".achievement-card__value").textContent = badges;
+            achievementBadges.title = [
+                completed >= 1 ? "Primeira tarefa concluída" : "",
+                completed >= 5 ? "5 tarefas concluídas" : "",
+                streak >= 7 ? "Streak de 7 dias" : "",
+                goals >= 1 ? "Primeira meta concluída" : "",
+                todos.length >= 10 ? "10 tarefas registradas" : "",
+                activity.length >= 25 ? "25 atividades registradas" : ""
+            ].filter(Boolean).join(" · ");
+        }
 
         const achievementText = `${completed} concluídas · ${pending} pendentes`;
         if (evolutionValue) evolutionValue.title = achievementText;
