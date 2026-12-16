@@ -301,6 +301,39 @@ test("command palette opens and navigates to a module", async ({ page }) => {
     await expect(page).toHaveURL(/app\.html\?app=second-brain$/);
 });
 
+test("timeline and health center modules render", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill(user.email);
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+    await expect(page).toHaveURL(/dashboard\.html$/);
+
+    await page.goto("/app.html?app=timeline");
+    await expect(page.locator("#appTitle")).toHaveText("Timeline");
+    await expect(page.locator("#timelineList")).toBeVisible();
+
+    await page.goto("/app.html?app=health-center");
+    await expect(page.locator("#appTitle")).toHaveText("Health Center");
+    await expect(page.getByRole("button", { name: "Atualizar diagnóstico" })).toBeVisible();
+});
+
+test("life OS, Pomodoro and Second Brain modules render", async ({ page }) => {
+    await page.goto("/index.html");
+    await page.locator("#login-email").fill(user.email);
+    await page.locator("#login-password").fill("senha-segura-123");
+    await page.getByRole("button", { name: "Entrar no Nexus Core" }).click();
+    await expect(page).toHaveURL(/dashboard\.html$/);
+
+    await page.goto("/app.html?app=life-os");
+    await expect(page.locator("#appTitle")).toHaveText("Life OS");
+
+    await page.goto("/app.html?app=pomodoro");
+    await expect(page.locator("#pomodoroValue")).toHaveText("25:00");
+
+    await page.goto("/app.html?app=second-brain");
+    await expect(page.locator("#brainPanelInsights")).toBeVisible();
+});
+
 test("dashboard summaries use account data instead of sample metrics", async ({ page }) => {
     await page.goto("/index.html");
     await page.locator("#login-email").fill(user.email);
