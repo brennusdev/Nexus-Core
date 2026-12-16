@@ -637,6 +637,8 @@
             <a href="app.html?app=second-brain" class="sidebar__item"><span class="si">🧠</span> Second Brain</a>
             <a href="app.html?app=project-generator" class="sidebar__item"><span class="si">🛠️</span> Project Generator</a>
             <a href="app.html?app=analytics-center" class="sidebar__item"><span class="si">📈</span> Analytics Center</a>
+            <a href="app.html?app=timeline" class="sidebar__item"><span class="si">🕒</span> Timeline</a>
+            <a href="app.html?app=health-center" class="sidebar__item"><span class="si">🩺</span> Health Center</a>
             <a href="app.html?app=automation-hub" class="sidebar__item"><span class="si">🤖</span> Automation Hub</a>
             <p class="sidebar__label">Ferramentas</p>
             <a href="app.html?app=terminal" class="sidebar__item"><span class="si">💻</span> Terminal</a>
@@ -747,6 +749,8 @@
                 "second-brain":       { icon: "🧠", title: "Second Brain",       desc: "Painel de Insights IA: resumo diário, recomendações, tendências e notas do seu segundo cérebro." },
                 "project-generator":  { icon: "🛠️", title: "Project Generator",  desc: "Crie projetos a partir de templates e personalize os módulos do dashboard." },
                 "analytics-center":   { icon: "📈", title: "Analytics Center",   desc: "Análises, métricas e relatórios centralizados." },
+                "timeline":           { icon: "🕒", title: "Timeline",           desc: "Histórico cronológico das atividades." },
+                "health-center":      { icon: "🩺", title: "Health Center",      desc: "Estado da API, banco e integrações." },
                 "automation-hub":     { icon: "🤖", title: "Automation Hub",     desc: "Automatize processos e integrações." },
                 "terminal":           { icon: "💻", title: "Terminal",           desc: "Terminal integrado para comandos rápidos." },
                 "database":           { icon: "🗄️", title: "Database",           desc: "Gerencie seus bancos de dados e conexões." },
@@ -946,6 +950,89 @@
                             `<div class="module-row"><strong>${escapeModule(project.name)}</strong><span>Backup local</span></div>`
                         ).join("") : '<div class="module-row"><strong>Nenhum projeto salvo</strong><span>Backup local vazio</span></div>';
                     });
+                },
+                "timeline": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Timeline", "Histórico local das tarefas, metas, foco e eventos recentes.")}
+                            <div class="module-actions">
+                                <button class="btn" id="timelineFilterAll" data-timeline-filter="all">Todos</button>
+                                <button class="btn" id="timelineFilterTask" data-timeline-filter="tarefa">Tarefas</button>
+                                <button class="btn" id="timelineFilterGoal" data-timeline-filter="meta">Metas</button>
+                                <button class="btn" id="timelineFilterFocus" data-timeline-filter="foco">Foco</button>
+                            </div>
+                            <div class="timeline-list" id="timelineList"></div>
+                        </div>`;
+
+                    let activity = [];
+                    try {
+                        const stored = JSON.parse(window.NexusApi.localDataGet("nexus_recent_activity") || "[]");
+                        activity = Array.isArray(stored) ? stored : [];
+                    } catch (_) {
+                        activity = [];
+                    }
+
+                    function renderTimeline(filter) {
+                        const target = document.getElementById("timelineList");
+                        const needle = normalizeTimelineFilter(filter);
+                        const visible = activity.filter((item) => !needle || normalizeTimelineFilter(item.text).includes(needle));
+                        target.innerHTML = visible.length
+                            ? visible.map((item) => {
+                                const date = new Date(item.time);
+                                const label = Number.isNaN(date.getTime())
+                                    ? "Data indisponível"
+                                    : date.toLocaleString("pt-BR");
+                                return `<article class="timeline-entry"><time>${escapeModule(label)}</time><strong>${escapeModule(item.text)}</strong></article>`;
+                            }).join("")
+                            : '<div class="module-row"><strong>Nenhuma atividade nesta linha do tempo</strong><span>Registre tarefas, metas ou blocos de foco.</span></div>';
+                    }
+
+                    function normalizeTimelineFilter(text) {
+                        const value = String(text || "").toLocaleLowerCase("pt-BR");
+                        if (value === "tarefa") return "tarefa";
+                        if (value === "meta") return "meta";
+                        if (value === "foco") return "foco";
+                        if (value.includes("tarefa")) return "tarefa";
+                        if (value.includes("meta")) return "meta";
+                        if (value.includes("foco")) return "foco";
+                        return "";
+                    }
+
+                    document.querySelectorAll("[data-timeline-filter]").forEach((button) => {
+                        button.addEventListener("click", () => renderTimeline(button.dataset.timelineFilter));
+                    });
+                    renderTimeline("all");
+                },
+                "health-center": function () {
+                    appContent.classList.remove("app-placeholder");
+                    appContent.innerHTML = `
+                        <div class="app-content">
+                            ${renderModuleHero("Health Center", "Diagnóstico da API, banco de dados e Redis.")}
+                            <div class="module-actions"><button class="btn btn--primary" id="healthRefresh">Atualizar diagnóstico</button></div>
+                            <div class="module-grid" id="healthCards"></div>
+                        </div>`;
+
+                    async function refreshHealth() {
+                        const cards = document.getElementById("healthCards");
+                        cards.innerHTML = '<article class="module-card"><h4>⏳ Verificando</h4><p>Consultando serviços...</p></article>';
+                        const [health, version, redis] = await Promise.allSettled([
+                            window.NexusApi.healthStatus(),
+                            window.NexusApi.versionInfo(),
+                            window.NexusApi.redisHealth()
+                        ]);
+                        const healthValue = health.status === "fulfilled" ? health.value : null;
+                        const versionValue = version.status === "fulfilled" ? version.value : null;
+                        const redisValue = redis.status === "fulfilled" ? redis.value : null;
+                        cards.innerHTML = `
+                            <article class="module-card"><h4>API</h4><div class="module-card__value">${escapeModule(healthValue?.status || "Indisponível")}</div><p>${health.status === "rejected" ? escapeModule(health.reason?.message || "Falha de conexão") : `Ambiente: ${escapeModule(healthValue?.environment || "—")}`}</p></article>
+                            <article class="module-card"><h4>Banco de dados</h4><div class="module-card__value">${escapeModule(healthValue?.database || "Indisponível")}</div><p>PostgreSQL</p></article>
+                            <article class="module-card"><h4>Redis</h4><div class="module-card__value">${escapeModule(redisValue?.status || "Indisponível")}</div><p>${redis.status === "rejected" ? escapeModule(redis.reason?.message || "Sem resposta") : "Cache e sessões"}</p></article>
+                            <article class="module-card"><h4>Versão</h4><div class="module-card__value">${escapeModule(versionValue?.app || "Nexus Core")}</div><p>${escapeModule(versionValue?.version || "Versão indisponível")}</p></article>`;
+                    }
+
+                    document.getElementById("healthRefresh").addEventListener("click", refreshHealth);
+                    refreshHealth();
                 },
                 "analytics-center": function () {
                     appContent.classList.remove("app-placeholder");
@@ -2954,6 +3041,13 @@ toast("✅ Perfil salvo com sucesso!");
                                 nome: "Concluídas",
                                 valor: `${doneTodos} tarefa${doneTodos !== 1 ? "s" : ""}`,
                                 cor: doneTodos > 0 ? "#10b981" : "#94a3b8"
+                            },
+                            {
+                                nome: "Projeção",
+                                valor: totalTodos > 0
+                                    ? `${Math.max(0, Math.min(100, conclusionRate + (doneTodos ? 10 : -5)))}%`
+                                    : "0%",
+                                cor: "#3b82f6"
                             }
                         ];
 
