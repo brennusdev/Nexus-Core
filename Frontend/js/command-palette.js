@@ -13,6 +13,8 @@
         { id: "second-brain", icon: "🧠", label: "Second Brain", description: "Notas e insights", url: "app.html?app=second-brain", group: "Navegação" },
         { id: "project-generator", icon: "🛠️", label: "Project Generator", description: "Criar e configurar projetos", url: "app.html?app=project-generator", group: "Navegação" },
         { id: "analytics-center", icon: "📈", label: "Analytics Center", description: "Métricas e relatórios", url: "app.html?app=analytics-center", group: "Navegação" },
+        { id: "timeline", icon: "🕒", label: "Timeline", description: "Histórico cronológico", url: "app.html?app=timeline", group: "Navegação" },
+        { id: "health-center", icon: "🩺", label: "Health Center", description: "Estado da API e integrações", url: "app.html?app=health-center", group: "Navegação" },
         { id: "automation-hub", icon: "🤖", label: "Automation Hub", description: "Processos e integrações", url: "app.html?app=automation-hub", group: "Navegação" },
         { id: "terminal", icon: "💻", label: "Terminal", description: "Terminal administrativo", url: "app.html?app=terminal", group: "Navegação" },
         { id: "database", icon: "🗄️", label: "Database", description: "Bancos de dados e conexões", url: "app.html?app=database", group: "Navegação" },
