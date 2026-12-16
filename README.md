@@ -447,16 +447,16 @@ Incluindo:
 * [~] AI Insights locais no Second Brain
 * [~] Nexus Assistant baseado em contexto e regras
 * [~] Recomendações personalizadas
-* [ ] Análise preditiva
+* [~] Análise preditiva local
 
 ### Phase 4 — Engineering
 
 * [x] Testes E2E e unitários de autenticação e recursos
 * [x] CI/CD para frontend e backend
 * [~] Observabilidade
-* [ ] Health Center
-* [~] Monitoramento externo
-* [ ] Otimização de performance
+* [x] Health Center
+* [x] Monitoramento local com Prometheus e Grafana
+* [~] Otimização de performance
 
 ### Phase 5 — Scale
 
